@@ -107,13 +107,6 @@ async function expandHome(path: string): Promise<string> {
 /** Id of the newest probe; results from any older one are discarded. */
 let probeGeneration = 0;
 
-// ── Initial state (last used config, if any) ─────────────────────────────
-
-const initialConfigs = loadAllConfigs();
-const lastUsedId = getLastUsedConfigId();
-const lastUsed = lastUsedId ? (initialConfigs.find((c) => c.id === lastUsedId) ?? null) : null;
-const initialForm = lastUsed ? formOf(lastUsed) : EMPTY_FORM;
-
 // ── Store ────────────────────────────────────────────────────────────────
 
 interface Store extends Form {
@@ -130,6 +123,7 @@ interface Store extends Form {
   // Saved configs
   savedConfigs: SavedConfig[];
   selectedConfigId: string;
+  initialized: boolean;
 
   // Remote host
   remote: RemoteInfo | null;
@@ -138,13 +132,14 @@ interface Store extends Form {
   activeTab: WorkspaceTab;
 
   // Form actions
+  initialize: () => Promise<void>;
   setField: (field: FormField, value: string) => void;
   setAuthMethod: (method: AuthMethod) => void;
   selectConfig: (id: string) => void;
   loadConfig: (config: SavedConfig) => void;
   newConfig: () => void;
-  saveCurrentConfig: () => void;
-  removeConfig: (id: string) => void;
+  saveCurrentConfig: () => Promise<void>;
+  removeConfig: (id: string) => Promise<void>;
   autoFill: (parsed: ParsedSshInput) => Promise<void>;
 
   // Session actions
@@ -154,28 +149,31 @@ interface Store extends Form {
 
   // Remote actions
   probe: (options?: { selectTab?: boolean }) => Promise<void>;
-  markInstalled: (path: string) => void;
+  markInstalled: (path: string) => Promise<void>;
   setActiveTab: (tab: WorkspaceTab) => void;
 }
 
 export const useStore = create<Store>((set, get) => {
   /** Merge a form patch and keep the derived `sshConfig` in sync. */
-  const patchForm = (patch: Partial<Form> & Partial<Store>): Partial<Store> => ({
+  const patchForm = (
+    patch: Partial<Form> & Partial<Store>,
+  ): Partial<Store> => ({
     ...patch,
     sshConfig: sshConfigOf({ ...get(), ...patch }),
   });
 
   return {
-    ...initialForm,
-    labelEdited: lastUsed !== null,
-    sshConfig: sshConfigOf(initialForm),
+    ...EMPTY_FORM,
+    labelEdited: false,
+    sshConfig: sshConfigOf(EMPTY_FORM),
 
     loggedIn: false,
     connecting: false,
     error: "",
 
-    savedConfigs: initialConfigs,
-    selectedConfigId: lastUsedId ?? "",
+    savedConfigs: [],
+    selectedConfigId: "",
+    initialized: false,
 
     remote: null,
     probing: false,
@@ -183,6 +181,32 @@ export const useStore = create<Store>((set, get) => {
     activeTab: "terminal",
 
     // ── Form ──────────────────────────────────────────────
+    initialize: async () => {
+      if (get().initialized) return;
+      try {
+        const configs = await loadAllConfigs();
+        const lastUsedId = await getLastUsedConfigId();
+        const lastUsed = lastUsedId
+          ? (configs.find((c) => c.id === lastUsedId) ?? null)
+          : null;
+        set({
+          savedConfigs: configs,
+          selectedConfigId: lastUsedId ?? "",
+          initialized: true,
+          ...(lastUsed
+            ? {
+                ...formOf(lastUsed),
+                labelEdited: true,
+                sshConfig: sshConfigOf(formOf(lastUsed)),
+              }
+            : {}),
+        });
+      } catch (e) {
+        console.warn("Failed to initialize saved configs:", e);
+        set({ initialized: true });
+      }
+    },
+
     setField: (field, value) =>
       set((state) => {
         const patch: Partial<Store> = {
@@ -200,7 +224,11 @@ export const useStore = create<Store>((set, get) => {
       }),
 
     setAuthMethod: (authMethod) =>
-      set({ authMethod, selectedConfigId: "", sshConfig: sshConfigOf({ ...get(), authMethod }) }),
+      set({
+        authMethod,
+        selectedConfigId: "",
+        sshConfig: sshConfigOf({ ...get(), authMethod }),
+      }),
 
     selectConfig: (selectedConfigId) => set({ selectedConfigId }),
 
@@ -220,7 +248,7 @@ export const useStore = create<Store>((set, get) => {
         sshConfig: sshConfigOf(EMPTY_FORM),
       }),
 
-    saveCurrentConfig: () => {
+    saveCurrentConfig: async () => {
       const state = get();
       if (!state.host || !state.username) return;
       const id = state.selectedConfigId || generateConfigId();
@@ -235,18 +263,27 @@ export const useStore = create<Store>((set, get) => {
         privateKey: state.privateKey,
         mhoPath: state.mhoPath,
       };
-      saveConfig(config);
-      set({ selectedConfigId: id, labelEdited: true, savedConfigs: loadAllConfigs() });
+      await saveConfig(config);
+      set({
+        selectedConfigId: id,
+        labelEdited: true,
+        savedConfigs: await loadAllConfigs(),
+      });
     },
 
-    removeConfig: (id) => {
-      deleteConfig(id);
-      set({ savedConfigs: loadAllConfigs() });
+    removeConfig: async (id) => {
+      await deleteConfig(id);
+      const savedConfigs = await loadAllConfigs();
+      set({ savedConfigs });
       if (get().selectedConfigId === id) get().newConfig();
     },
 
     autoFill: async (parsed) => {
-      const patch: Partial<Store> = { selectedConfigId: "", labelEdited: false, error: "" };
+      const patch: Partial<Store> = {
+        selectedConfigId: "",
+        labelEdited: false,
+        error: "",
+      };
       if (parsed.host) patch.host = parsed.host;
       if (parsed.port) patch.port = parsed.port;
       if (parsed.username) patch.username = parsed.username;
@@ -256,10 +293,16 @@ export const useStore = create<Store>((set, get) => {
       if (parsed.privateKeyPath) {
         set(patchForm({ authMethod: "privateKey", password: "" }));
         try {
-          const raw = await readTextFile(await expandHome(parsed.privateKeyPath));
+          const raw = await readTextFile(
+            await expandHome(parsed.privateKeyPath),
+          );
           const normalized = normalizePrivateKey(raw);
           if (!normalized) {
-            set({ error: i18n.t("login.unrecognizedKey", { path: parsed.privateKeyPath }) });
+            set({
+              error: i18n.t("login.unrecognizedKey", {
+                path: parsed.privateKeyPath,
+              }),
+            });
             return;
           }
           set(patchForm({ privateKey: normalized }));
@@ -275,7 +318,8 @@ export const useStore = create<Store>((set, get) => {
       }
 
       // sshpass / `user:password@host` style pastes switch to password auth.
-      if (parsed.password) set(patchForm({ authMethod: "password", password: parsed.password }));
+      if (parsed.password)
+        set(patchForm({ authMethod: "password", password: parsed.password }));
     },
 
     // ── Session ───────────────────────────────────────────
@@ -293,8 +337,8 @@ export const useStore = create<Store>((set, get) => {
           timeoutSecs: 20,
         });
 
-        get().saveCurrentConfig();
-        setLastUsedConfigId(get().selectedConfigId);
+        await get().saveCurrentConfig();
+        await setLastUsedConfigId(get().selectedConfigId);
         set({ loggedIn: true });
         await get().probe({ selectTab: true });
       } catch (e) {
@@ -304,7 +348,9 @@ export const useStore = create<Store>((set, get) => {
           set({ error: "" });
         } else {
           const hint =
-            isMobile() && /timed out/i.test(message) ? i18n.t("login.androidPermission") : "";
+            isMobile() && /timed out/i.test(message)
+              ? i18n.t("login.androidPermission")
+              : "";
           set({ error: hint ? `${message}\n\n${hint}` : message });
         }
       } finally {
@@ -364,17 +410,22 @@ export const useStore = create<Store>((set, get) => {
 
     // Flipping `mho_exists` here is what makes the "Install (required)"
     // label disappear as soon as the install returns.
-    markInstalled: (path) => {
+    markInstalled: async (path) => {
       set((state) => ({
         mhoPath: path,
         remote: state.remote
-          ? { ...state.remote, mho_exists: true, mho_resolved: path, mho_path: path }
+          ? {
+              ...state.remote,
+              mho_exists: true,
+              mho_resolved: path,
+              mho_path: path,
+            }
           : state.remote,
         probeError: "",
       }));
       // Persist the new binary path, then confirm it over SSH.
-      get().saveCurrentConfig();
-      void get().probe();
+      await get().saveCurrentConfig();
+      get().probe();
     },
 
     setActiveTab: (activeTab) => set({ activeTab }),

@@ -31,6 +31,7 @@ pub fn run() {
         // Both plugins are granted in `capabilities/*.json`; register them or
         // the frontend calls (`platform()`, clipboard) fail at runtime.
         .plugin(tauri_plugin_os::init())
+        .plugin(tauri_plugin_store::Builder::new().build())
         .plugin(tauri_plugin_clipboard_manager::init());
 
     #[cfg(target_os = "windows")]

@@ -139,7 +139,12 @@ export default function LoginForm() {
             rel="noopener noreferrer"
             sx={{ display: "inline-block", cursor: "pointer" }}
           >
-            <Box component="img" src="/icon.png" alt="Mho Tauri" sx={{ width: 100, height: 100 }} />
+            <Box
+              component="img"
+              src="/icon.png"
+              alt="Mho Tauri"
+              sx={{ width: 100, height: 100 }}
+            />
           </Box>
           <Typography variant="h5" sx={{ fontWeight: 600 }} gutterBottom>
             MHO
@@ -163,7 +168,14 @@ export default function LoginForm() {
             }}
           >
             <MenuItem value="__new__" dense>
-              <Box sx={{ display: "flex", alignItems: "center", gap: 1, color: "primary.main" }}>
+              <Box
+                sx={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 1,
+                  color: "primary.main",
+                }}
+              >
                 {t("login.newConfig")}
               </Box>
             </MenuItem>
@@ -332,7 +344,12 @@ export default function LoginForm() {
                 {t("login.cancel")}
               </Button>
             ) : (
-              <Button type="submit" variant="contained" disabled={!canConnect} sx={{ flex: 2 }}>
+              <Button
+                type="submit"
+                variant="contained"
+                disabled={!canConnect}
+                sx={{ flex: 2 }}
+              >
                 {t("login.connect")}
               </Button>
             )}
@@ -350,7 +367,9 @@ export default function LoginForm() {
               <Button
                 variant="contained"
                 color="error"
-                onClick={() => removeConfig(selectedConfigId)}
+                onClick={async () => {
+                  await removeConfig(selectedConfigId);
+                }}
                 disabled={connecting}
                 title={t("login.deleteSelectedConfig")}
                 sx={{ minWidth: 40, px: 1 }}

@@ -1,6 +1,12 @@
 // ── Workspace — header + tab switcher for Terminal / Install ────────────
 
-import { Box, CircularProgress, LinearProgress, Tab, Tabs } from "@mui/material";
+import {
+  Box,
+  CircularProgress,
+  LinearProgress,
+  Tab,
+  Tabs,
+} from "@mui/material";
 import { Download, Terminal } from "@mui/icons-material";
 import { useTranslation } from "react-i18next";
 import Dashboard from "./Dashboard";
@@ -51,7 +57,9 @@ export default function Workspace() {
         />
         <Tab
           value="install"
-          label={mhoMissing ? t("workspace.installRequired") : t("workspace.install")}
+          label={
+            mhoMissing ? t("workspace.installRequired") : t("workspace.install")
+          }
           icon={<Download sx={{ fontSize: 18 }} />}
           iconPosition="start"
           sx={mhoMissing ? { color: "warning.main" } : undefined}

@@ -1,0 +1,13 @@
+[fmt]
+ignorePatterns = [
+  "*.md",
+  "src-tauri/gen",
+  "target",
+  "node_modules",
+  "dist",
+  "build",
+  "out",
+  ".git",
+  ".github",
+  ".vscode",
+]

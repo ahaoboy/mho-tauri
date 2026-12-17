@@ -51,7 +51,10 @@ export default function DashboardHeader() {
           color="text.secondary"
           noWrap
           onClick={handleCopy}
-          title={t("dashboard.copyHint", { connection: connectionString, path: mhoPath })}
+          title={t("dashboard.copyHint", {
+            connection: connectionString,
+            path: mhoPath,
+          })}
           sx={{
             flex: 1,
             fontFamily: "monospace",
@@ -66,7 +69,10 @@ export default function DashboardHeader() {
           ) : (
             <>
               {connectionString}
-              <Box component="span" sx={{ display: { xs: "none", sm: "inline" } }}>
+              <Box
+                component="span"
+                sx={{ display: { xs: "none", sm: "inline" } }}
+              >
                 {`  ·  ${mhoPath}`}
               </Box>
             </>

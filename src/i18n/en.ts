@@ -45,7 +45,8 @@ const en = {
     cancel: "Cancel",
     output: "Output",
     copyAllOutput: "Copy all output",
-    outputPlaceholder: "Click a command above to execute it. Output will appear here.",
+    outputPlaceholder:
+      "Click a command above to execute it. Output will appear here.",
     executing: "Executing...",
     exit: "exit",
     error: "Error: {{message}}",
@@ -78,8 +79,10 @@ const en = {
     sourceRepo: "Repo (main)",
     sourceRelease: "Release (nightly)",
     detected: "(detected)",
-    unsupportedTarget: "No bundle is published for {{target}} — pick another target.",
-    releaseProxyHint: "Release assets cannot be served by jsDelivr or Statically.",
+    unsupportedTarget:
+      "No bundle is published for {{target}} — pick another target.",
+    releaseProxyHint:
+      "Release assets cannot be served by jsDelivr or Statically.",
     install: "Install mho",
     cancel: "Cancel",
     installed: "Installed",

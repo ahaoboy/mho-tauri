@@ -1,88 +1,65 @@
-// ── Configuration persistence using localStorage ────────────────────────
+// ── Configuration persistence using the Tauri store plugin ──────────────
 
 import type { SavedConfig } from "../types";
+import { getAppStore } from "./appStore";
 
-const STORAGE_KEY = "mho:configs";
-const INDEX_KEY = "mho:config-index";
+const CONFIGS_KEY = "mho:configs";
 const LAST_USED_KEY = "mho:last-used";
 
-/** Read all stored config IDs in order. */
-function getIndex(): string[] {
-  try {
-    const raw = localStorage.getItem(INDEX_KEY);
-    return raw ? (JSON.parse(raw) as string[]) : [];
-  } catch (e) {
-    console.warn("Failed to read config index:", e);
-    return [];
-  }
-}
-
-/** Persist the index array. */
-function saveIndex(ids: string[]): void {
-  localStorage.setItem(INDEX_KEY, JSON.stringify(ids));
-}
-
-/** Load all saved configurations, ordered by index. */
-export function loadAllConfigs(): SavedConfig[] {
-  const ids = getIndex();
-  const configs: SavedConfig[] = [];
-  for (const id of ids) {
-    const raw = localStorage.getItem(`${STORAGE_KEY}:${id}`);
-    if (raw) {
-      try {
-        configs.push(JSON.parse(raw) as SavedConfig);
-      } catch (e) {
-        console.warn("Skipping corrupted config entry:", e);
-      }
-    }
-  }
-  return configs;
+/** Load all saved configurations in order. */
+export async function loadAllConfigs(): Promise<SavedConfig[]> {
+  const store = await getAppStore();
+  const configs = await store.get<SavedConfig[]>(CONFIGS_KEY);
+  return Array.isArray(configs) ? configs : [];
 }
 
 /** Load a single configuration by id. */
-export function loadConfig(id: string): SavedConfig | null {
-  const raw = localStorage.getItem(`${STORAGE_KEY}:${id}`);
-  if (!raw) return null;
-  try {
-    return JSON.parse(raw) as SavedConfig;
-  } catch (e) {
-    console.warn("Failed to load config:", e);
-    return null;
-  }
+export async function loadConfig(id: string): Promise<SavedConfig | null> {
+  const configs = await loadAllConfigs();
+  return configs.find((c) => c.id === id) ?? null;
 }
 
-/** Save a configuration (creates or updates). Returns the saved config. */
-export function saveConfig(config: SavedConfig): void {
-  const ids = getIndex();
-  if (!ids.includes(config.id)) {
-    ids.push(config.id);
-    saveIndex(ids);
-  }
-  localStorage.setItem(`${STORAGE_KEY}:${config.id}`, JSON.stringify(config));
+/** Save a configuration (creates or updates). */
+export async function saveConfig(config: SavedConfig): Promise<void> {
+  const store = await getAppStore();
+  const configs = await loadAllConfigs();
+  const index = configs.findIndex((c) => c.id === config.id);
+  if (index >= 0) configs[index] = config;
+  else configs.push(config);
+
+  await store.set(CONFIGS_KEY, configs);
+  await store.save();
 }
 
 /** Delete a configuration by id. */
-export function deleteConfig(id: string): void {
-  const ids = getIndex().filter((i) => i !== id);
-  saveIndex(ids);
-  localStorage.removeItem(`${STORAGE_KEY}:${id}`);
+export async function deleteConfig(id: string): Promise<void> {
+  const store = await getAppStore();
+  const configs = (await loadAllConfigs()).filter((c) => c.id !== id);
+  await store.set(CONFIGS_KEY, configs);
+  await store.save();
 }
 
 /** Remember the last successfully connected config ID. */
-export function setLastUsedConfigId(id: string): void {
-  localStorage.setItem(LAST_USED_KEY, id);
+export async function setLastUsedConfigId(id: string): Promise<void> {
+  const store = await getAppStore();
+  await store.set(LAST_USED_KEY, id);
+  await store.save();
 }
 
 /** Retrieve the last successfully connected config ID, if any. */
-export function getLastUsedConfigId(): string | null {
-  const raw = localStorage.getItem(LAST_USED_KEY);
-  if (!raw) return null;
-  // Validate that the config still exists
-  if (!localStorage.getItem(`${STORAGE_KEY}:${raw}`)) {
-    localStorage.removeItem(LAST_USED_KEY);
+export async function getLastUsedConfigId(): Promise<string | null> {
+  const store = await getAppStore();
+  const id = await store.get<string>(LAST_USED_KEY);
+  if (!id) return null;
+
+  // Validate that the config still exists.
+  const configs = await loadAllConfigs();
+  if (!configs.some((c) => c.id === id)) {
+    await store.delete(LAST_USED_KEY);
+    await store.save();
     return null;
   }
-  return raw;
+  return id;
 }
 
 /** Generate a unique id for a new config based on timestamp. */

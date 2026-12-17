@@ -45,7 +45,8 @@ export function useAutoOrientation(target: Orientation) {
             return;
           }
           // Restore the exact portrait size captured before the flip.
-          const portrait = portraitSize ?? new PhysicalSize(size.height, size.width);
+          const portrait =
+            portraitSize ?? new PhysicalSize(size.height, size.width);
           await win.setSize(portrait);
           return;
         }

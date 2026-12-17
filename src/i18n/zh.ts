@@ -33,7 +33,8 @@ const zh: Dictionary = {
     deleteSelectedConfig: "删除所选配置",
     unrecognizedKey: "无法识别的私钥格式：{{path}}",
     failedToReadKey: "读取 {{path}} 失败：{{error}}",
-    androidPermission: "Android 17+：请为 MHO 授予“附近的设备”（本地网络）权限后重试。",
+    androidPermission:
+      "Android 17+：请为 MHO 授予“附近的设备”（本地网络）权限后重试。",
   },
   workspace: {
     terminal: "终端",

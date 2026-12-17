@@ -20,6 +20,7 @@
     "updater:allow-download-and-install",
     "os:default",
     "os:allow-hostname",
+    "store:default",
     "core:window:allow-set-size",
     "core:window:allow-outer-size",
     {

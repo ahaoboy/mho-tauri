@@ -58,7 +58,10 @@ export default function ConfigDialog({
 
       <DialogContent dividers>
         {configs.length === 0 ? (
-          <Typography color="text.secondary" sx={{ py: 4, textAlign: "center" }}>
+          <Typography
+            color="text.secondary"
+            sx={{ py: 4, textAlign: "center" }}
+          >
             No saved configurations yet.
             <br />
             Fill in the connection form and click <strong>Save</strong>.
@@ -107,7 +110,11 @@ export default function ConfigDialog({
         )}
 
         {confirmDelete && (
-          <Typography variant="caption" color="error" sx={{ mt: 1, display: "block" }}>
+          <Typography
+            variant="caption"
+            color="error"
+            sx={{ mt: 1, display: "block" }}
+          >
             Click again to confirm deletion.
           </Typography>
         )}

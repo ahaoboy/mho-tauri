@@ -17,6 +17,7 @@
     "clipboard-manager:allow-write-text",
     "os:default",
     "os:allow-hostname",
+    "store:default",
     {
       "identifier": "opener:allow-open-path",
       "allow": [

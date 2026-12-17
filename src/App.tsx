@@ -10,6 +10,12 @@ import Workspace from "./components/Workspace";
 
 export default function App() {
   const loggedIn = useStore((s) => s.loggedIn);
+  const initialize = useStore((s) => s.initialize);
+
+  // Restore persisted configs and the last used connection once.
+  useEffect(() => {
+    initialize();
+  }, [initialize]);
 
   // ── Disable right-click context menu ──────────────────────
   useEffect(() => {
@@ -20,7 +26,9 @@ export default function App() {
 
   // ── Window orientation ────────────────────────────────────
   const orientation =
-    loggedIn && !isMobile() && screen.width > screen.height ? "landscape" : "portrait";
+    loggedIn && !isMobile() && screen.width > screen.height
+      ? "landscape"
+      : "portrait";
   useAutoOrientation(orientation);
 
   return (

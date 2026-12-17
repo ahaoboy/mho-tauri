@@ -93,12 +93,16 @@ export default function Dashboard() {
   const mhoPath = useStore((s) => s.mhoPath);
   const sshConfig = useStore((s) => s.sshConfig);
 
-  const [selectedCmdId, setSelectedCmdId] = useState<MhoCommandId>(DEFAULT_COMMAND_ID);
+  const [selectedCmdId, setSelectedCmdId] =
+    useState<MhoCommandId>(DEFAULT_COMMAND_ID);
   const [urlInput, setUrlInput] = useState("");
-  const [commandStates, setCommandStates] = useState<Record<string, CommandState>>({});
+  const [commandStates, setCommandStates] = useState<
+    Record<string, CommandState>
+  >({});
   const outputRef = useRef<HTMLDivElement>(null);
 
-  const selectedCmd = MHO_COMMANDS.find((c) => c.id === selectedCmdId) ?? MHO_COMMANDS[0];
+  const selectedCmd =
+    MHO_COMMANDS.find((c) => c.id === selectedCmdId) ?? MHO_COMMANDS[0];
 
   // ── Execute a mho command via SSH ────────────────────────────
   const executeCommand = useCallback(
@@ -167,7 +171,8 @@ export default function Dashboard() {
     const lines: string[] = [];
     lines.push(`$ mho ${cmd.args.join(" ")}`);
     if (state.output.stdout) lines.push(state.output.stdout.trimEnd());
-    if (state.output.stderr) lines.push(`[stderr] ${state.output.stderr.trimEnd()}`);
+    if (state.output.stderr)
+      lines.push(`[stderr] ${state.output.stderr.trimEnd()}`);
     lines.push(`[${t("dashboard.exit")}: ${state.output.exit_code}]`);
     await navigator.clipboard.writeText(lines.join("\n"));
   }, [commandStates, selectedCmdId, t]);
@@ -314,7 +319,11 @@ export default function Dashboard() {
         }}
       >
         <Stack direction="row" sx={{ alignItems: "center", mb: 1 }}>
-          <Typography variant="overline" color="text.secondary" sx={{ flex: 1 }}>
+          <Typography
+            variant="overline"
+            color="text.secondary"
+            sx={{ flex: 1 }}
+          >
             {t("dashboard.output")}
           </Typography>
           {hasOutput && (
@@ -335,7 +344,8 @@ export default function Dashboard() {
             overflow: "auto",
             bgcolor: "#1e1e1e",
             color: "#d4d4d4",
-            fontFamily: "'Cascadia Code', 'Fira Code', 'JetBrains Mono', monospace",
+            fontFamily:
+              "'Cascadia Code', 'Fira Code', 'JetBrains Mono', monospace",
             fontSize: 13,
             lineHeight: 1.6,
             borderRadius: 1,
@@ -343,9 +353,15 @@ export default function Dashboard() {
         >
           {(() => {
             const state = selectedState;
-            if (!state || (state.status === "idle" && !state.output && !state.error)) {
+            if (
+              !state ||
+              (state.status === "idle" && !state.output && !state.error)
+            ) {
               return (
-                <Typography component="div" sx={{ color: "#808080", fontFamily: "inherit" }}>
+                <Typography
+                  component="div"
+                  sx={{ color: "#808080", fontFamily: "inherit" }}
+                >
                   {t("dashboard.outputPlaceholder")}
                 </Typography>
               );
@@ -366,7 +382,11 @@ export default function Dashboard() {
                 {state.status === "running" && (
                   <Box
                     component="div"
-                    sx={{ color: "#808080", fontStyle: "italic", fontFamily: "inherit" }}
+                    sx={{
+                      color: "#808080",
+                      fontStyle: "italic",
+                      fontFamily: "inherit",
+                    }}
                   >
                     {t("dashboard.executing")}
                   </Box>
@@ -404,7 +424,8 @@ export default function Dashboard() {
                     <Box
                       component="div"
                       sx={{
-                        color: state.output.exit_code === 0 ? "#6a9955" : "#f44747",
+                        color:
+                          state.output.exit_code === 0 ? "#6a9955" : "#f44747",
                         fontSize: 11,
                         fontFamily: "inherit",
                         mt: 0.25,
@@ -415,7 +436,10 @@ export default function Dashboard() {
                   </>
                 )}
                 {state.error && (
-                  <Box component="div" sx={{ color: "#f44747", fontFamily: "inherit", mt: 0.25 }}>
+                  <Box
+                    component="div"
+                    sx={{ color: "#f44747", fontFamily: "inherit", mt: 0.25 }}
+                  >
                     {t("dashboard.error", { message: state.error })}
                   </Box>
                 )}

@@ -151,7 +151,8 @@ export interface InstallReport {
 }
 
 /** Download proxy services supported by `github-proxy`. */
-export type InstallProxy = "github" | "gh-proxy" | "xget" | "jsdelivr" | "statically";
+export type InstallProxy =
+  "github" | "gh-proxy" | "xget" | "jsdelivr" | "statically";
 
 /**
  * Where the bundle comes from:

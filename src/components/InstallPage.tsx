@@ -18,7 +18,12 @@ import {
   Tooltip,
   Typography,
 } from "@mui/material";
-import { CheckCircle, Download, Refresh, WarningAmber } from "@mui/icons-material";
+import {
+  CheckCircle,
+  Download,
+  Refresh,
+  WarningAmber,
+} from "@mui/icons-material";
 import { useTranslation } from "react-i18next";
 import { useStore } from "../store";
 import type {
@@ -45,7 +50,11 @@ const PROXY_OPTIONS: { id: InstallProxy; label: string }[] = [
 ];
 
 /** Proxies that can serve release assets. */
-const RELEASE_PROXIES: ReadonlySet<InstallProxy> = new Set(["github", "gh-proxy", "xget"]);
+const RELEASE_PROXIES: ReadonlySet<InstallProxy> = new Set([
+  "github",
+  "gh-proxy",
+  "xget",
+]);
 
 const SOURCE_OPTIONS: InstallSource[] = ["repo", "release"];
 
@@ -131,7 +140,9 @@ export default function InstallPage() {
       setChecking(true);
       setDirError("");
       try {
-        setDirStatus(await invoke<DirStatus>("check_dir", { sshConfig, dir: dirValue }));
+        setDirStatus(
+          await invoke<DirStatus>("check_dir", { sshConfig, dir: dirValue }),
+        );
       } catch (e) {
         setDirStatus(null);
         setDirError(String(e));
@@ -202,7 +213,7 @@ export default function InstallPage() {
       setReport(result);
       // Patching the store flips the tab from "Install (required)" to
       // "Install", persists the new path and requests a confirming probe.
-      markInstalled(result.path);
+      await markInstalled(result.path);
     } catch (e) {
       setInstallError(String(e));
     } finally {
@@ -237,14 +248,21 @@ export default function InstallPage() {
         ? t("install.creatable")
         : t("install.notWritable");
     dirLabel = dirStatus.space_known
-      ? t("install.freeSpace", { state, size: formatBytes(dirStatus.available_bytes) })
+      ? t("install.freeSpace", {
+          state,
+          size: formatBytes(dirStatus.available_bytes),
+        })
       : state;
   }
 
   return (
     <Box sx={{ flex: 1, minHeight: 0, overflow: "auto", px: 2, py: 2 }}>
       {/* ── Remote host summary (compact) ─────────────── */}
-      <Stack direction="row" spacing={0.75} sx={{ alignItems: "center", mb: 2, minWidth: 0 }}>
+      <Stack
+        direction="row"
+        spacing={0.75}
+        sx={{ alignItems: "center", mb: 2, minWidth: 0 }}
+      >
         {remote ? (
           <>
             <Tooltip title={`${remote.user}@${host} · ${remote.target}`}>
@@ -290,7 +308,11 @@ export default function InstallPage() {
         {probing ? (
           <CircularProgress size={16} />
         ) : (
-          <IconButton size="small" onClick={() => void probe()} title={t("install.refresh")}>
+          <IconButton
+            size="small"
+            onClick={() => void probe()}
+            title={t("install.refresh")}
+          >
             <Refresh sx={{ fontSize: 18 }} />
           </IconButton>
         )}
@@ -338,7 +360,9 @@ export default function InstallPage() {
               <Tooltip
                 title={dirError || dirStatus?.error || ""}
                 arrow
-                slotProps={{ tooltip: { sx: { maxWidth: 420, whiteSpace: "pre-wrap" } } }}
+                slotProps={{
+                  tooltip: { sx: { maxWidth: 420, whiteSpace: "pre-wrap" } },
+                }}
               >
                 <Typography
                   variant="caption"
@@ -356,9 +380,15 @@ export default function InstallPage() {
               <Tooltip
                 title={dirStatus.space_warning}
                 arrow
-                slotProps={{ tooltip: { sx: { maxWidth: 420, whiteSpace: "pre-wrap" } } }}
+                slotProps={{
+                  tooltip: { sx: { maxWidth: 420, whiteSpace: "pre-wrap" } },
+                }}
               >
-                <WarningAmber fontSize="small" color="warning" sx={{ cursor: "help" }} />
+                <WarningAmber
+                  fontSize="small"
+                  color="warning"
+                  sx={{ cursor: "help" }}
+                />
               </Tooltip>
             )}
           </Stack>
@@ -376,7 +406,12 @@ export default function InstallPage() {
               sx={{ fontFamily: "monospace", fontSize: 13 }}
             >
               {targets.map((value) => (
-                <MenuItem key={value} value={value} dense sx={{ fontFamily: "monospace" }}>
+                <MenuItem
+                  key={value}
+                  value={value}
+                  dense
+                  sx={{ fontFamily: "monospace" }}
+                >
                   {value}
                   {remote?.target === value ? `  ${t("install.detected")}` : ""}
                 </MenuItem>
@@ -392,12 +427,17 @@ export default function InstallPage() {
                 const next = e.target.value as InstallSource;
                 setSource(next);
                 // Release assets are rejected by the file-only mirrors.
-                if (next === "release" && !RELEASE_PROXIES.has(proxy)) setProxy("github");
+                if (next === "release" && !RELEASE_PROXIES.has(proxy))
+                  setProxy("github");
               }}
             >
               {SOURCE_OPTIONS.map((id) => (
                 <MenuItem key={id} value={id} dense>
-                  {t(id === "repo" ? "install.sourceRepo" : "install.sourceRelease")}
+                  {t(
+                    id === "repo"
+                      ? "install.sourceRepo"
+                      : "install.sourceRelease",
+                  )}
                 </MenuItem>
               ))}
             </Select>
@@ -410,9 +450,15 @@ export default function InstallPage() {
               onChange={(e) => setProxy(e.target.value as InstallProxy)}
             >
               {PROXY_OPTIONS.map((option) => {
-                const usable = source === "repo" || RELEASE_PROXIES.has(option.id);
+                const usable =
+                  source === "repo" || RELEASE_PROXIES.has(option.id);
                 return (
-                  <MenuItem key={option.id} value={option.id} dense disabled={!usable}>
+                  <MenuItem
+                    key={option.id}
+                    value={option.id}
+                    dense
+                    disabled={!usable}
+                  >
                     {option.label}
                   </MenuItem>
                 );
@@ -459,7 +505,10 @@ export default function InstallPage() {
         {report && !installing && (
           <Alert severity="success" icon={<CheckCircle fontSize="inherit" />}>
             {t("install.installed")} ·{" "}
-            <Box component="span" sx={{ fontFamily: "monospace", wordBreak: "break-all" }}>
+            <Box
+              component="span"
+              sx={{ fontFamily: "monospace", wordBreak: "break-all" }}
+            >
               {report.path}
             </Box>
           </Alert>
@@ -468,14 +517,19 @@ export default function InstallPage() {
         {installError && (
           <Alert
             severity="error"
-            sx={{ py: 0.25, "& .MuiAlert-message": { minWidth: 0, width: "100%" } }}
+            sx={{
+              py: 0.25,
+              "& .MuiAlert-message": { minWidth: 0, width: "100%" },
+            }}
             action={
               <Button
                 size="small"
                 color="inherit"
                 onClick={() => setShowErrorDetails((value) => !value)}
               >
-                {showErrorDetails ? t("install.hideDetails") : t("install.details")}
+                {showErrorDetails
+                  ? t("install.hideDetails")
+                  : t("install.details")}
               </Button>
             }
           >
@@ -489,7 +543,11 @@ export default function InstallPage() {
                       fontFamily: "monospace",
                       fontSize: 12,
                     }
-                  : { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }
+                  : {
+                      overflow: "hidden",
+                      textOverflow: "ellipsis",
+                      whiteSpace: "nowrap",
+                    }
               }
             >
               {installError}

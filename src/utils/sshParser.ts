@@ -55,7 +55,11 @@ function isValidHost(host: string): boolean {
 /** Strip one layer of matching surrounding quotes. */
 function stripQuotes(value: string): string {
   const v = value.trim();
-  if (v.length >= 2 && (v[0] === "'" || v[0] === '"') && v[v.length - 1] === v[0]) {
+  if (
+    v.length >= 2 &&
+    (v[0] === "'" || v[0] === '"') &&
+    v[v.length - 1] === v[0]
+  ) {
     return v.slice(1, -1);
   }
   return v;
@@ -93,7 +97,8 @@ function tokenize(input: string): string[] {
 
 /** Index of the standalone `ssh` keyword, or -1 when absent. */
 function findSshStart(text: string): number {
-  const match = /(^|[\s'"\\/])(?:[^\s'"\\/]*[\\/])?(ssh(?:\.exe)?)(?=\s|$)/i.exec(text);
+  const match =
+    /(^|[\s'"\\/])(?:[^\s'"\\/]*[\\/])?(ssh(?:\.exe)?)(?=\s|$)/i.exec(text);
   return match ? match.index + match[1].length : -1;
 }
 
