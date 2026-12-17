@@ -21,6 +21,8 @@ const en = {
     authentication: "Authentication",
     password: "Password",
     privateKey: "Private Key",
+    showSecret: "Show password / private key",
+    hideSecret: "Hide password / private key",
     passwordPlaceholder: "••••••••",
     privateKeyPlaceholder: "-----BEGIN OPENSSH PRIVATE KEY-----\n...",
     mhoPath: "Mho Binary Path",

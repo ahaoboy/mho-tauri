@@ -63,7 +63,7 @@ export default function LoginForm() {
 
   const theme = useTheme();
   const isNarrow = useMediaQuery(theme.breakpoints.down("sm"));
-  const [showPassword, setShowPassword] = useState(false);
+  const [showSecret, setShowSecret] = useState(false);
 
   /** Normalize the private key when the user leaves the field. */
   const handlePrivateKeyBlur = useCallback(() => {
@@ -240,50 +240,51 @@ export default function LoginForm() {
           />
 
           {/* Auth method */}
-          <FormControl>
-            <InputLabel>{t("login.authentication")}</InputLabel>
-            <Select
-              value={authMethod}
-              label={t("login.authentication")}
-              onChange={(e) => {
-                setAuthMethod(e.target.value as AuthMethod);
-              }}
+          <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+            <FormControl sx={{ flex: 1 }}>
+              <InputLabel>{t("login.authentication")}</InputLabel>
+              <Select
+                value={authMethod}
+                label={t("login.authentication")}
+                onChange={(e) => {
+                  setAuthMethod(e.target.value as AuthMethod);
+                  setShowSecret(false);
+                }}
+              >
+                <MenuItem value="password">
+                  <Password sx={{ mr: 1, fontSize: 18 }} />
+                  {t("login.password")}
+                </MenuItem>
+                <MenuItem value="privateKey">
+                  <Key sx={{ mr: 1, fontSize: 18 }} />
+                  {t("login.privateKey")}
+                </MenuItem>
+              </Select>
+            </FormControl>
+            <IconButton
+              size="small"
+              tabIndex={-1}
+              onClick={() => setShowSecret((v) => !v)}
+              aria-label={t(
+                showSecret ? "login.hideSecret" : "login.showSecret",
+              )}
+              title={t(showSecret ? "login.hideSecret" : "login.showSecret")}
+              sx={{ flexShrink: 0 }}
             >
-              <MenuItem value="password">
-                <Password sx={{ mr: 1, fontSize: 18 }} />
-                {t("login.password")}
-              </MenuItem>
-              <MenuItem value="privateKey">
-                <Key sx={{ mr: 1, fontSize: 18 }} />
-                {t("login.privateKey")}
-              </MenuItem>
-            </Select>
-          </FormControl>
+              {showSecret ? <VisibilityOff /> : <Visibility />}
+            </IconButton>
+          </Box>
 
           {/* Password / Private Key */}
           {authMethod === "password" ? (
             <TextField
               label={t("login.password")}
-              type={showPassword ? "text" : "password"}
+              type={showSecret ? "text" : "password"}
               value={password}
               onChange={(e) => setField("password", e.target.value)}
               placeholder={t("login.passwordPlaceholder")}
               slotProps={{
                 htmlInput: { "data-raw-paste": "" },
-                input: {
-                  endAdornment: (
-                    <InputAdornment position="end">
-                      <IconButton
-                        size="small"
-                        onClick={() => setShowPassword((v) => !v)}
-                        edge="end"
-                        tabIndex={-1}
-                      >
-                        {showPassword ? <VisibilityOff /> : <Visibility />}
-                      </IconButton>
-                    </InputAdornment>
-                  ),
-                },
               }}
             />
           ) : (
@@ -299,7 +300,21 @@ export default function LoginForm() {
               slotProps={{
                 htmlInput: {
                   "data-raw-paste": "",
-                  sx: { fontFamily: "monospace", fontSize: 13 },
+                  sx: {
+                    fontFamily: "monospace",
+                    fontSize: 13,
+                    colorScheme: theme.palette.mode,
+                    WebkitTextSecurity: showSecret ? "none" : "disc",
+                    "&::-webkit-scrollbar": { width: 8 },
+                    "&::-webkit-scrollbar-track": { background: "transparent" },
+                    "&::-webkit-scrollbar-thumb": {
+                      backgroundColor:
+                        theme.palette.mode === "dark"
+                          ? "rgba(255, 255, 255, 0.3)"
+                          : "rgba(0, 0, 0, 0.3)",
+                      borderRadius: 4,
+                    },
+                  },
                 },
               }}
             />

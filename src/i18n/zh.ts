@@ -23,6 +23,8 @@ const zh: Dictionary = {
     authentication: "认证方式",
     password: "密码",
     privateKey: "私钥",
+    showSecret: "显示密码 / 私钥",
+    hideSecret: "隐藏密码 / 私钥",
     passwordPlaceholder: "••••••••",
     privateKeyPlaceholder: "-----BEGIN OPENSSH PRIVATE KEY-----\n...",
     mhoPath: "Mho 二进制路径",
