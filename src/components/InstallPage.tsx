@@ -233,12 +233,10 @@ export default function InstallPage() {
   const dirUsable = !!dirStatus && (dirStatus.writable || dirStatus.creatable);
   const unsupported = !!remote && !remote.target_supported;
   const proxySupportsSource = source === "repo" || RELEASE_PROXIES.has(proxy);
+  // The directory probe is advisory: `ei` creates the directory and is the
+  // authoritative check, so a false negative must not leave the button dead.
   const canInstall =
-    !installing &&
-    !!dir.trim() &&
-    !!target &&
-    proxySupportsSource &&
-    (dirStatus === null || dirUsable);
+    !installing && !!dir.trim() && !!target && proxySupportsSource;
 
   let dirLabel = "";
   if (dirStatus) {

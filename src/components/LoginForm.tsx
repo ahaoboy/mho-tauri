@@ -329,7 +329,7 @@ export default function LoginForm() {
             label={t("login.mhoPath")}
             value={mhoPath}
             onChange={(e) => setField("mhoPath", e.target.value)}
-            placeholder="mho"
+            placeholder="~/mho"
             helperText={t("login.mhoPathHelper")}
             slotProps={{
               input: {

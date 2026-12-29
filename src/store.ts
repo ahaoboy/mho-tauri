@@ -62,7 +62,7 @@ const EMPTY_FORM: Form = {
   authMethod: "password",
   password: "",
   privateKey: "",
-  mhoPath: "mho",
+  mhoPath: "~/mho",
 };
 
 function formOf(config: SavedConfig): Form {
@@ -74,7 +74,7 @@ function formOf(config: SavedConfig): Form {
     authMethod: config.authMethod,
     password: config.password,
     privateKey: config.privateKey,
-    mhoPath: config.mhoPath ?? "mho",
+    mhoPath: config.mhoPath ?? "~/mho",
   };
 }
 

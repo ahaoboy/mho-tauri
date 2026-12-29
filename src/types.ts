@@ -29,7 +29,7 @@ export interface SavedConfig {
   authMethod: AuthMethod;
   password: string;
   privateKey: string;
-  /** Path to the mho binary on the remote host (default: "mho"). */
+  /** Path to the mho binary on the remote host (default: "~/mho"). */
   mhoPath: string;
 }
 
