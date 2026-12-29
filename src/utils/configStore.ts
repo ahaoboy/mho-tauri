@@ -5,6 +5,7 @@ import { getAppStore } from "./appStore";
 
 const CONFIGS_KEY = "mho:configs";
 const LAST_USED_KEY = "mho:last-used";
+const AUTO_LOGIN_KEY = "mho:auto-login";
 
 /** Load all saved configurations in order. */
 export async function loadAllConfigs(): Promise<SavedConfig[]> {
@@ -60,6 +61,19 @@ export async function getLastUsedConfigId(): Promise<string | null> {
     return null;
   }
   return id;
+}
+
+/** Whether the app should automatically log in on startup. */
+export async function getAutoLogin(): Promise<boolean> {
+  const store = await getAppStore();
+  return (await store.get<boolean>(AUTO_LOGIN_KEY)) ?? false;
+}
+
+/** Persist whether the app should automatically log in on startup. */
+export async function setAutoLogin(enabled: boolean): Promise<void> {
+  const store = await getAppStore();
+  await store.set(AUTO_LOGIN_KEY, enabled);
+  await store.save();
 }
 
 /** Generate a unique id for a new config based on timestamp. */

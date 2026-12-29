@@ -15,9 +15,11 @@ import i18n from "./i18n";
 import {
   deleteConfig,
   generateConfigId,
+  getAutoLogin,
   getLastUsedConfigId,
   loadAllConfigs,
   saveConfig,
+  setAutoLogin as persistAutoLogin,
   setLastUsedConfigId,
 } from "./utils/configStore";
 import type {
@@ -123,6 +125,7 @@ interface Store extends Form {
   // Saved configs
   savedConfigs: SavedConfig[];
   selectedConfigId: string;
+  autoLogin: boolean;
   initialized: boolean;
 
   // Remote host
@@ -133,6 +136,7 @@ interface Store extends Form {
 
   // Form actions
   initialize: () => Promise<void>;
+  setAutoLogin: (enabled: boolean) => Promise<void>;
   setField: (field: FormField, value: string) => void;
   setAuthMethod: (method: AuthMethod) => void;
   selectConfig: (id: string) => void;
@@ -162,6 +166,9 @@ export const useStore = create<Store>((set, get) => {
     sshConfig: sshConfigOf({ ...get(), ...patch }),
   });
 
+  /** Shared across StrictMode's double `initialize` call. */
+  let initializePromise: Promise<void> | null = null;
+
   return {
     ...EMPTY_FORM,
     labelEdited: false,
@@ -173,6 +180,7 @@ export const useStore = create<Store>((set, get) => {
 
     savedConfigs: [],
     selectedConfigId: "",
+    autoLogin: false,
     initialized: false,
 
     remote: null,
@@ -181,29 +189,60 @@ export const useStore = create<Store>((set, get) => {
     activeTab: "terminal",
 
     // ── Form ──────────────────────────────────────────────
-    initialize: async () => {
-      if (get().initialized) return;
+    initialize: () => {
+      if (get().initialized) return Promise.resolve();
+      initializePromise ??= (async () => {
+        let autoConfig: SavedConfig | null = null;
+        try {
+          const configs = await loadAllConfigs();
+          const [lastUsedId, autoLogin] = await Promise.all([
+            getLastUsedConfigId(),
+            getAutoLogin(),
+          ]);
+          const lastUsed = lastUsedId
+            ? (configs.find((c) => c.id === lastUsedId) ?? null)
+            : null;
+          set({
+            savedConfigs: configs,
+            selectedConfigId: lastUsedId ?? "",
+            autoLogin,
+            initialized: true,
+            ...(lastUsed
+              ? {
+                  ...formOf(lastUsed),
+                  labelEdited: true,
+                  sshConfig: sshConfigOf(formOf(lastUsed)),
+                }
+              : {}),
+          });
+          if (autoLogin && lastUsed) autoConfig = lastUsed;
+        } catch (e) {
+          console.warn("Failed to initialize saved configs:", e);
+          set({ initialized: true });
+        }
+        if (autoConfig) await get().connect();
+      })().finally(() => {
+        initializePromise = null;
+      });
+      return initializePromise;
+    },
+
+    setAutoLogin: async (enabled) => {
+      set({ autoLogin: enabled });
       try {
-        const configs = await loadAllConfigs();
-        const lastUsedId = await getLastUsedConfigId();
-        const lastUsed = lastUsedId
-          ? (configs.find((c) => c.id === lastUsedId) ?? null)
-          : null;
-        set({
-          savedConfigs: configs,
-          selectedConfigId: lastUsedId ?? "",
-          initialized: true,
-          ...(lastUsed
-            ? {
-                ...formOf(lastUsed),
-                labelEdited: true,
-                sshConfig: sshConfigOf(formOf(lastUsed)),
-              }
-            : {}),
-        });
+        await persistAutoLogin(enabled);
+        if (enabled) {
+          const state = get();
+          if (state.host.trim() && state.username.trim()) {
+            // Make the current connection the config used at startup.
+            await get().saveCurrentConfig();
+            if (get().selectedConfigId) {
+              await setLastUsedConfigId(get().selectedConfigId);
+            }
+          }
+        }
       } catch (e) {
-        console.warn("Failed to initialize saved configs:", e);
-        set({ initialized: true });
+        console.warn("Failed to save auto login setting:", e);
       }
     },
 

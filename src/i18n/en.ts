@@ -11,6 +11,7 @@ const en = {
     savedConfigs: "Saved Configurations",
     newConfig: "+ New config",
     noSavedConfigs: "No saved configs",
+    autoLogin: "Auto login",
     configName: "Config Name",
     configNamePlaceholder: "my-server",
     host: "Host",

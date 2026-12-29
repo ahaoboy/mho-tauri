@@ -14,11 +14,13 @@ import {
   Paper,
   Select,
   TextField,
+  Tooltip,
   Typography,
   useMediaQuery,
   useTheme,
 } from "@mui/material";
 import {
+  Bolt,
   Visibility,
   VisibilityOff,
   Key,
@@ -50,7 +52,9 @@ export default function LoginForm() {
   const error = useStore((s) => s.error);
   const savedConfigs = useStore((s) => s.savedConfigs);
   const selectedConfigId = useStore((s) => s.selectedConfigId);
+  const autoLogin = useStore((s) => s.autoLogin);
 
+  const setAutoLogin = useStore((s) => s.setAutoLogin);
   const setField = useStore((s) => s.setField);
   const setAuthMethod = useStore((s) => s.setAuthMethod);
   const loadConfig = useStore((s) => s.loadConfig);
@@ -346,7 +350,7 @@ export default function LoginForm() {
           )}
 
           {/* Action buttons */}
-          <Box sx={{ display: "flex", gap: 1 }}>
+          <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
             {connecting ? (
               <Button
                 type="button"
@@ -354,7 +358,7 @@ export default function LoginForm() {
                 color="error"
                 onClick={() => void cancelConnect()}
                 startIcon={<CircularProgress size={16} color="inherit" />}
-                sx={{ flex: 2 }}
+                sx={{ flex: 1, minWidth: 0 }}
               >
                 {t("login.cancel")}
               </Button>
@@ -363,11 +367,25 @@ export default function LoginForm() {
                 type="submit"
                 variant="contained"
                 disabled={!canConnect}
-                sx={{ flex: 2 }}
+                sx={{ flex: 1, minWidth: 0 }}
               >
                 {t("login.connect")}
               </Button>
             )}
+            <Tooltip title={t("login.autoLogin")}>
+              <Button
+                type="button"
+                variant={autoLogin ? "contained" : "outlined"}
+                color={autoLogin ? "primary" : "inherit"}
+                onClick={() => void setAutoLogin(!autoLogin)}
+                disabled={connecting}
+                aria-label={t("login.autoLogin")}
+                aria-pressed={autoLogin}
+                sx={{ minWidth: 40, px: 1 }}
+              >
+                <Bolt fontSize="small" />
+              </Button>
+            </Tooltip>
             <Button
               variant="contained"
               color="primary"

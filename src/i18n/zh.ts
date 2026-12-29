@@ -13,6 +13,7 @@ const zh: Dictionary = {
     savedConfigs: "已保存的配置",
     newConfig: "+ 新建配置",
     noSavedConfigs: "暂无保存的配置",
+    autoLogin: "自动登录",
     configName: "配置名称",
     configNamePlaceholder: "我的服务器",
     host: "主机",
