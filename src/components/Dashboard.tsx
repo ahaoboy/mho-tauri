@@ -1,6 +1,12 @@
 // ── Mho Tauri dashboard — command execution UI ─────────────────────────
 
-import { useState, useCallback, useRef, useEffect } from "react";
+import {
+  useState,
+  useCallback,
+  useRef,
+  useEffect,
+  type PointerEvent as ReactPointerEvent,
+} from "react";
 import { invoke } from "@tauri-apps/api/core";
 import {
   Box,
@@ -8,14 +14,12 @@ import {
   CircularProgress,
   Divider,
   FormControl,
-  IconButton,
   InputLabel,
   MenuItem,
   Paper,
   Select,
   Stack,
   TextField,
-  Tooltip,
   Typography,
 } from "@mui/material";
 import {
@@ -24,7 +28,6 @@ import {
   Info,
   Link,
   Settings,
-  ContentCopy,
   CheckCircle,
   CloudUpload,
   Error as ErrorIcon,
@@ -99,10 +102,16 @@ export default function Dashboard() {
   const [commandStates, setCommandStates] = useState<
     Record<string, CommandState>
   >({});
+  const [copied, setCopied] = useState(false);
   const outputRef = useRef<HTMLDivElement>(null);
+  const copiedTimer = useRef<number | null>(null);
+  const longPressTimer = useRef<number | null>(null);
+  const pressOrigin = useRef<{ x: number; y: number } | null>(null);
 
   const selectedCmd =
     MHO_COMMANDS.find((c) => c.id === selectedCmdId) ?? MHO_COMMANDS[0];
+  const selectedState = commandStates[selectedCmdId];
+  const hasOutput = !!selectedState?.output || !!selectedState?.error;
 
   // ── Execute a mho command via SSH ────────────────────────────
   const executeCommand = useCallback(
@@ -162,20 +171,77 @@ export default function Dashboard() {
     }
   }, []);
 
-  // ── Copy output to clipboard ──────────────────────────────────
+  const clearLongPress = useCallback(() => {
+    if (longPressTimer.current !== null) {
+      window.clearTimeout(longPressTimer.current);
+      longPressTimer.current = null;
+    }
+    pressOrigin.current = null;
+  }, []);
+
+  useEffect(
+    () => () => {
+      clearLongPress();
+      if (copiedTimer.current !== null) {
+        window.clearTimeout(copiedTimer.current);
+      }
+    },
+    [clearLongPress],
+  );
+
+  // ── Copy output to clipboard (long press) ────────────────────
   const handleCopyOutput = useCallback(async () => {
     const state = commandStates[selectedCmdId];
-    if (!state?.output) return;
+    if (!state?.output && !state?.error) return;
     const cmd = MHO_COMMANDS.find((c) => c.id === selectedCmdId);
     if (!cmd) return;
-    const lines: string[] = [];
-    lines.push(`$ mho ${cmd.args.join(" ")}`);
-    if (state.output.stdout) lines.push(state.output.stdout.trimEnd());
-    if (state.output.stderr)
-      lines.push(`[stderr] ${state.output.stderr.trimEnd()}`);
-    lines.push(`[${t("dashboard.exit")}: ${state.output.exit_code}]`);
-    await navigator.clipboard.writeText(lines.join("\n"));
+    const lines: string[] = [`$ mho ${cmd.args.join(" ")}`];
+    if (state.output) {
+      if (state.output.stdout) lines.push(state.output.stdout.trimEnd());
+      if (state.output.stderr)
+        lines.push(`[stderr] ${state.output.stderr.trimEnd()}`);
+      lines.push(`[${t("dashboard.exit")}: ${state.output.exit_code}]`);
+    }
+    if (state.error) lines.push(t("dashboard.error", { message: state.error }));
+    try {
+      await navigator.clipboard.writeText(lines.join("\n"));
+      setCopied(true);
+      if (copiedTimer.current !== null) {
+        window.clearTimeout(copiedTimer.current);
+      }
+      copiedTimer.current = window.setTimeout(() => {
+        copiedTimer.current = null;
+        setCopied(false);
+      }, 1400);
+    } catch (e) {
+      console.warn("Copy failed:", e);
+    }
   }, [commandStates, selectedCmdId, t]);
+
+  const startLongPress = useCallback(
+    (e: ReactPointerEvent) => {
+      if (e.button !== 0 || !hasOutput) return;
+      clearLongPress();
+      pressOrigin.current = { x: e.clientX, y: e.clientY };
+      longPressTimer.current = window.setTimeout(() => {
+        longPressTimer.current = null;
+        pressOrigin.current = null;
+        void handleCopyOutput();
+      }, 550);
+    },
+    [clearLongPress, handleCopyOutput, hasOutput],
+  );
+
+  const handlePointerMove = useCallback(
+    (e: ReactPointerEvent) => {
+      const origin = pressOrigin.current;
+      if (!origin) return;
+      if (Math.hypot(e.clientX - origin.x, e.clientY - origin.y) > 10) {
+        clearLongPress();
+      }
+    },
+    [clearLongPress],
+  );
 
   // ── Auto-scroll output ────────────────────────────────────────
   useEffect(() => {
@@ -187,7 +253,6 @@ export default function Dashboard() {
   // ── Status indicator for the currently selected command ──────
   // Only the active command's result is shown, so switching commands does
   // not leave a stale success/failure badge on screen.
-  const selectedState = commandStates[selectedCmdId];
   const renderStatusChip = (state: CommandState | undefined) => {
     if (!state || state.status === "idle") return null;
     if (state.status === "running") {
@@ -198,9 +263,6 @@ export default function Dashboard() {
     }
     return <ErrorIcon sx={{ fontSize: 18, color: "error.main" }} />;
   };
-
-  // ── Check if selected command has output ─────────────────────
-  const hasOutput = !!selectedState?.output || !!selectedState?.error;
 
   return (
     <Box
@@ -312,45 +374,51 @@ export default function Dashboard() {
         sx={{
           flex: 1,
           display: "flex",
-          flexDirection: "column",
           px: 2,
           pb: 2,
           minHeight: 0,
         }}
       >
-        <Stack direction="row" sx={{ alignItems: "center", mb: 1 }}>
-          <Typography
-            variant="overline"
-            color="text.secondary"
-            sx={{ flex: 1 }}
-          >
-            {t("dashboard.output")}
-          </Typography>
-          {hasOutput && (
-            <Tooltip title={t("dashboard.copyAllOutput")}>
-              <IconButton size="small" onClick={handleCopyOutput}>
-                <ContentCopy sx={{ fontSize: 16 }} />
-              </IconButton>
-            </Tooltip>
-          )}
-        </Stack>
-
-        <Paper
-          ref={outputRef}
-          elevation={3}
+        <Box
           sx={{
+            position: "relative",
             flex: 1,
-            p: { xs: 1.5, sm: 2 },
-            overflow: "auto",
-            bgcolor: "#1e1e1e",
-            color: "#d4d4d4",
-            fontFamily:
-              "'Cascadia Code', 'Fira Code', 'JetBrains Mono', monospace",
-            fontSize: 13,
-            lineHeight: 1.6,
-            borderRadius: 1,
+            minHeight: 0,
+            display: "flex",
           }}
         >
+          <Paper
+            ref={outputRef}
+            elevation={3}
+            onPointerDown={startLongPress}
+            onPointerMove={handlePointerMove}
+            onPointerUp={clearLongPress}
+            onPointerLeave={clearLongPress}
+            onPointerCancel={clearLongPress}
+            sx={{
+              flex: 1,
+              p: { xs: 1.5, sm: 2 },
+              overflow: "auto",
+              bgcolor: "#1e1e1e",
+              color: "#d4d4d4",
+              fontFamily:
+                "'Cascadia Code', 'Fira Code', 'JetBrains Mono', monospace",
+              fontSize: 13,
+              lineHeight: 1.6,
+              borderRadius: 1,
+              userSelect: "none",
+              colorScheme: "dark",
+              "&::-webkit-scrollbar": { width: 8, height: 8 },
+              "&::-webkit-scrollbar-track": { background: "transparent" },
+              "&::-webkit-scrollbar-thumb": {
+                backgroundColor: "rgba(255, 255, 255, 0.28)",
+                borderRadius: 4,
+              },
+              "&::-webkit-scrollbar-thumb:hover": {
+                backgroundColor: "rgba(255, 255, 255, 0.45)",
+              },
+            }}
+          >
           {(() => {
             const state = selectedState;
             if (
@@ -446,7 +514,27 @@ export default function Dashboard() {
               </Box>
             );
           })()}
-        </Paper>
+          </Paper>
+          {copied && (
+            <Box
+              role="status"
+              sx={{
+                position: "absolute",
+                right: 12,
+                bottom: 12,
+                px: 1.25,
+                py: 0.5,
+                borderRadius: 1,
+                bgcolor: "rgba(0, 0, 0, 0.72)",
+                color: "#fff",
+                fontSize: 12,
+                pointerEvents: "none",
+              }}
+            >
+              {t("dashboard.copied")}
+            </Box>
+          )}
+        </Box>
       </Box>
     </Box>
   );

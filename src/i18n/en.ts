@@ -46,8 +46,6 @@ const en = {
     command: "Command",
     run: "Run",
     cancel: "Cancel",
-    output: "Output",
-    copyAllOutput: "Copy all output",
     outputPlaceholder:
       "Click a command above to execute it. Output will appear here.",
     executing: "Executing...",

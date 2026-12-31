@@ -48,8 +48,6 @@ const zh: Dictionary = {
     command: "命令",
     run: "运行",
     cancel: "取消",
-    output: "输出",
-    copyAllOutput: "复制全部输出",
     outputPlaceholder: "选择上方的命令并运行，输出会显示在这里。",
     executing: "执行中…",
     exit: "退出码",
