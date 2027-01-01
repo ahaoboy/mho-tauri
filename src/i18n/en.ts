@@ -54,13 +54,13 @@ const en = {
     copied: "Copied!",
     copyHint: "{{connection}} — {{path}} — click to copy",
     disconnect: "Disconnect",
+    copyUrl: "Copy link",
+    clearUrl: "Clear URL",
     commands: {
       status: "Status",
       start: "Start",
       stop: "Stop",
-      update: "Update",
       config: "Config",
-      upgrade: "Upgrade",
     },
   },
   install: {
@@ -85,6 +85,7 @@ const en = {
     releaseProxyHint:
       "Release assets cannot be served by jsDelivr or Statically.",
     install: "Install mho",
+    update: "Update mho",
     cancel: "Cancel",
     installed: "Installed",
     details: "Details",

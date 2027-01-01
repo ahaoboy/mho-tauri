@@ -42,7 +42,7 @@
     "vite": "catalog:"
   },
   "catalog": {
-    "react-i18next": "^18.0.5",
+    "react-i18next": "^18.0.6",
     "i18next": "^27.2.17",
     "zustand": "^5.1.1",
     "@emotion/react": "^11.14.0",

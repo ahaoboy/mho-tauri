@@ -494,7 +494,7 @@ export default function InstallPage() {
               startIcon={<Download />}
               sx={{ textTransform: "none", width: { xs: "100%", sm: "auto" } }}
             >
-              {t("install.install")}
+              {remote?.mho_exists ? t("install.update") : t("install.install")}
             </Button>
           )}
           {installing && <CircularProgress size={18} />}

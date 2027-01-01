@@ -55,13 +55,13 @@ const zh: Dictionary = {
     copied: "已复制！",
     copyHint: "{{connection}} — {{path}} — 点击复制",
     disconnect: "断开连接",
+    copyUrl: "复制链接",
+    clearUrl: "清空链接",
     commands: {
       status: "状态",
       start: "启动",
       stop: "停止",
-      update: "更新",
       config: "配置",
-      upgrade: "升级",
     },
   },
   install: {
@@ -84,6 +84,7 @@ const zh: Dictionary = {
     unsupportedTarget: "{{target}} 没有发布安装包，请选择其他目标平台。",
     releaseProxyHint: "jsDelivr 和 Statically 无法提供 Release 资源。",
     install: "安装 mho",
+    update: "更新 mho",
     cancel: "取消",
     installed: "已安装",
     details: "详情",

@@ -60,15 +60,49 @@ export interface CommandState {
   status: ExecutionStatus;
   output: CommandOutput | null;
   error: string | null;
+  /** Command line(s) actually run, shown in the output panel. */
+  command?: string;
+}
+
+/** `mho config url` — prints the configuration URL stored on the remote host. */
+export const CONFIG_URL_ARGS = ["config", "url"] as const;
+/** `mho config update -f` — downloads and applies the configured file. */
+export const CONFIG_UPDATE_ARGS = ["config", "update", "-f"] as const;
+
+/** One command in a multi-step Mho action. */
+export interface MhoCommandStep {
+  args: string[];
+  /** Command line shown in the UI, without the leading `$ `. */
+  line: string;
+  /** Secret value to mask in the command output. */
+  redact?: string;
+}
+
+/** Quote a value so the remote shell keeps `&`, `?`, spaces and empty strings. */
+function quoteShellArg(value: string): string {
+  return `"${value.replace(/(["\\$`])/g, "\\$1")}"`;
+}
+
+/**
+ * Steps of the merged Config action: overwrite the stored URL, then download
+ * and apply the configuration file. The URL itself is never shown in the UI.
+ */
+export function configUpdateSteps(url: string): MhoCommandStep[] {
+  return [
+    {
+      args: [...CONFIG_URL_ARGS, quoteShellArg(url)],
+      line: "mho config url <url>",
+      redact: url,
+    },
+    { args: [...CONFIG_UPDATE_ARGS], line: "mho config update -f" },
+  ];
 }
 
 export const MHO_COMMANDS = [
   { id: "status", label: "Status", args: ["status"] },
   { id: "start", label: "Start", args: ["start", "-f"] },
   { id: "stop", label: "Stop", args: ["stop", "-f"] },
-  { id: "update", label: "Update", args: ["config", "update", "-f"] },
   { id: "config", label: "Config", args: ["config", "url"] },
-  { id: "upgrade", label: "Upgrade", args: ["upgrade", "mho-assets"] },
 ] as const satisfies readonly MhoCommandDef[];
 
 /** Id type derived from the command definitions above. */
