@@ -1,11 +1,14 @@
 // ── Dashboard header bar ────────────────────────────────────────────────
 
 import { useState, useCallback } from "react";
+import { openUrl } from "@tauri-apps/plugin-opener";
 import { AppBar, Box, IconButton, Toolbar, Typography } from "@mui/material";
-import { Terminal, Logout } from "@mui/icons-material";
+import { Terminal, Logout, GitHub } from "@mui/icons-material";
 import { useTranslation } from "react-i18next";
 import { useTerminalTheme } from "../hooks/useTerminalTheme";
 import { useStore } from "../store";
+
+const REPOSITORY_URL = "https://github.com/ahaoboy/mho-tauri";
 
 // ── Component ────────────────────────────────────────────────────────────
 
@@ -31,6 +34,12 @@ export default function DashboardHeader() {
       // ignore
     }
   }, [connectionString]);
+
+  const handleOpenRepository = useCallback(() => {
+    void openUrl(REPOSITORY_URL).catch((e) =>
+      console.error("Failed to open repository URL:", e),
+    );
+  }, []);
 
   return (
     <AppBar
@@ -78,6 +87,14 @@ export default function DashboardHeader() {
             </>
           )}
         </Typography>
+
+        <IconButton
+          size="small"
+          onClick={handleOpenRepository}
+          title={t("dashboard.repository")}
+        >
+          <GitHub sx={{ fontSize: 18 }} />
+        </IconButton>
 
         <IconButton
           size="small"

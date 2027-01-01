@@ -54,6 +54,7 @@ const zh: Dictionary = {
     error: "错误：{{message}}",
     copied: "已复制！",
     copyHint: "{{connection}} — {{path}} — 点击复制",
+    repository: "GitHub 仓库",
     disconnect: "断开连接",
     copyUrl: "复制链接",
     clearUrl: "清空链接",

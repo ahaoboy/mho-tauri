@@ -53,6 +53,7 @@ const en = {
     error: "Error: {{message}}",
     copied: "Copied!",
     copyHint: "{{connection}} — {{path}} — click to copy",
+    repository: "GitHub repository",
     disconnect: "Disconnect",
     copyUrl: "Copy link",
     clearUrl: "Clear URL",
