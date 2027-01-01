@@ -6,7 +6,8 @@ mod installer;
 mod platform;
 mod ssh;
 use commands::{
-    CancelToken, cancel_ssh, check_dir, execute_mho, install_mho, install_options, probe_remote,
+    CancelToken, cancel_ssh, check_dir, execute_mho, install_download_url, install_mho,
+    install_options, probe_remote,
 };
 use tracing::info;
 
@@ -45,6 +46,7 @@ pub fn run() {
             execute_mho,
             cancel_ssh,
             install_options,
+            install_download_url,
             probe_remote,
             check_dir,
             install_mho

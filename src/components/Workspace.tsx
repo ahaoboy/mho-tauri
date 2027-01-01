@@ -1,5 +1,6 @@
 // ── Workspace — header + tab switcher for Terminal / Install ────────────
 
+import { Activity } from "react";
 import {
   Box,
   CircularProgress,
@@ -82,10 +83,18 @@ export default function Workspace() {
         >
           <CircularProgress size={28} />
         </Box>
-      ) : activeTab === "terminal" ? (
-        <Dashboard />
       ) : (
-        <InstallPage />
+        <>
+          {/* Hidden tabs keep their state (install progress, output) while
+              their effects are unmounted, so an in-flight install survives
+              switching between the terminal and install tabs. */}
+          <Activity mode={activeTab === "terminal" ? "visible" : "hidden"}>
+            <Dashboard />
+          </Activity>
+          <Activity mode={activeTab === "install" ? "visible" : "hidden"}>
+            <InstallPage />
+          </Activity>
+        </>
       )}
     </Box>
   );

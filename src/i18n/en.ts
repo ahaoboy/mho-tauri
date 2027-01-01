@@ -7,6 +7,10 @@ const en = {
     english: "English",
     chinese: "中文",
   },
+  common: {
+    copied: "Copied!",
+    copyUrl: "Copy link",
+  },
   login: {
     savedConfigs: "Saved Configurations",
     newConfig: "+ New config",
@@ -51,11 +55,9 @@ const en = {
     executing: "Executing...",
     exit: "exit",
     error: "Error: {{message}}",
-    copied: "Copied!",
     copyHint: "{{connection}} — {{path}} — click to copy",
     repository: "GitHub repository",
     disconnect: "Disconnect",
-    copyUrl: "Copy link",
     clearUrl: "Clear URL",
     commands: {
       status: "Status",
@@ -85,6 +87,7 @@ const en = {
       "No bundle is published for {{target}} — pick another target.",
     releaseProxyHint:
       "Release assets cannot be served by jsDelivr or Statically.",
+    downloadUrl: "Download URL",
     install: "Install mho",
     update: "Update mho",
     cancel: "Cancel",

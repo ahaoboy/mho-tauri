@@ -74,7 +74,7 @@ export default function DashboardHeader() {
           }}
         >
           {copied ? (
-            t("dashboard.copied")
+            t("common.copied")
           ) : (
             <>
               {connectionString}

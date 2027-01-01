@@ -1,12 +1,6 @@
 // ── Dashboard command controls ───────────────────────────────────────────
 
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import {
   Box,
   Button,
@@ -87,16 +81,12 @@ export default function CommandPanel({
 }: CommandPanelProps) {
   const { t } = useTranslation();
   const [linkCopied, setLinkCopied] = useState(false);
-  const copiedTimer = useRef<number | null>(null);
 
-  useEffect(
-    () => () => {
-      if (copiedTimer.current !== null) {
-        window.clearTimeout(copiedTimer.current);
-      }
-    },
-    [],
-  );
+  useEffect(() => {
+    if (!linkCopied) return;
+    const timer = window.setTimeout(() => setLinkCopied(false), 1400);
+    return () => window.clearTimeout(timer);
+  }, [linkCopied]);
 
   const handleCopyUrl = useCallback(async () => {
     const url = urlInput.trim();
@@ -104,13 +94,6 @@ export default function CommandPanel({
     try {
       await navigator.clipboard.writeText(url);
       setLinkCopied(true);
-      if (copiedTimer.current !== null) {
-        window.clearTimeout(copiedTimer.current);
-      }
-      copiedTimer.current = window.setTimeout(() => {
-        copiedTimer.current = null;
-        setLinkCopied(false);
-      }, 1400);
     } catch (e) {
       console.warn("Copy failed:", e);
     }
@@ -192,11 +175,9 @@ export default function CommandPanel({
                 <InputAdornment position="end">
                   <IconButton
                     size="small"
-                    aria-label={t("dashboard.copyUrl")}
+                    aria-label={t("common.copyUrl")}
                     title={
-                      linkCopied
-                        ? t("dashboard.copied")
-                        : t("dashboard.copyUrl")
+                      linkCopied ? t("common.copied") : t("common.copyUrl")
                     }
                     onClick={() => void handleCopyUrl()}
                   >

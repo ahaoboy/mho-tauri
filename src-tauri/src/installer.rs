@@ -96,6 +96,36 @@ fn bundle_url(source: BundleSource, target: &str) -> String {
     }
 }
 
+/// Validate the UI options and return the parsed source and proxy.
+fn bundle_options(
+    target: &str,
+    source: &str,
+    proxy: &str,
+) -> Result<(BundleSource, Proxy), String> {
+    let proxy = Proxy::from_str(proxy).map_err(|e| format!("unsupported proxy: {e}"))?;
+    let source = BundleSource::parse(source)
+        .ok_or_else(|| format!("unsupported bundle source: {source}"))?;
+    // Validate the triple before hitting the network so a typo fails fast.
+    Target::from_str(target).map_err(|e| format!("unsupported target: {e}"))?;
+    if !TARGETS.contains(&target) {
+        return Err(format!("no mho-full bundle is published for {target}"));
+    }
+    Ok((source, proxy))
+}
+
+/// Concrete URL `ei` will fetch for the selected UI options.
+///
+/// The proxy is applied exactly like `ei` does internally: mirrors that cannot
+/// serve the resource keep the original GitHub URL.
+pub(crate) fn download_url(target: &str, source: &str, proxy: &str) -> Result<String, String> {
+    let (source, proxy) = bundle_options(target, source, proxy)?;
+    let url = bundle_url(source, target);
+    Ok(github_proxy::Resource::try_from(url.as_str())
+        .ok()
+        .and_then(|resource| resource.url(&proxy))
+        .unwrap_or(url))
+}
+
 // ── Result types ────────────────────────────────────────────────────────
 
 /// Snapshot of the remote host, shown at the top of the install page.
@@ -397,14 +427,7 @@ pub(crate) async fn install(
         return Err("install directory is empty".to_string());
     }
 
-    let proxy = Proxy::from_str(proxy).map_err(|e| format!("unsupported proxy: {e}"))?;
-    let source = BundleSource::parse(source)
-        .ok_or_else(|| format!("unsupported bundle source: {source}"))?;
-    // Validate the triple before hitting the network so a typo fails fast.
-    Target::from_str(target).map_err(|e| format!("unsupported target: {e}"))?;
-    if !TARGETS.contains(&target) {
-        return Err(format!("no mho-full bundle is published for {target}"));
-    }
+    let (source, proxy) = bundle_options(target, source, proxy)?;
 
     let config = InstallConfig {
         dir: Some(install_dir.to_string()),
@@ -539,6 +562,33 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn resolves_download_url_through_proxy() {
+        let target = "aarch64-unknown-linux-musl";
+        assert_eq!(
+            download_url(target, "repo", "github").unwrap(),
+            "https://github.com/ahaoboy/mho-assets/raw/main/mho-full-aarch64-unknown-linux-musl.tar.xz"
+        );
+        assert_eq!(
+            download_url(target, "repo", "jsdelivr").unwrap(),
+            "https://cdn.jsdelivr.net/gh/ahaoboy/mho-assets@main/mho-full-aarch64-unknown-linux-musl.tar.xz"
+        );
+        assert_eq!(
+            download_url(target, "release", "gh-proxy").unwrap(),
+            "https://gh-proxy.com/https://github.com/ahaoboy/mho-assets/releases/download/nightly/mho-full-aarch64-unknown-linux-musl.tar.xz"
+        );
+    }
+
+    #[test]
+    fn download_url_validates_options() {
+        let target = "aarch64-unknown-linux-musl";
+        assert!(download_url(target, "repo", "ftp").is_err());
+        assert!(download_url(target, "ftp", "github").is_err());
+        assert!(download_url("not-a-target", "repo", "github").is_err());
+        // Valid triple, but no bundle is published for it.
+        assert!(download_url("i686-unknown-linux-musl", "repo", "github").is_err());
     }
 
     /// Reinstalling over an existing binary must not demand the full bundle

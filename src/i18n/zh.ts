@@ -9,6 +9,10 @@ const zh: Dictionary = {
     english: "English",
     chinese: "中文",
   },
+  common: {
+    copied: "已复制！",
+    copyUrl: "复制链接",
+  },
   login: {
     savedConfigs: "已保存的配置",
     newConfig: "+ 新建配置",
@@ -52,11 +56,9 @@ const zh: Dictionary = {
     executing: "执行中…",
     exit: "退出码",
     error: "错误：{{message}}",
-    copied: "已复制！",
     copyHint: "{{connection}} — {{path}} — 点击复制",
     repository: "GitHub 仓库",
     disconnect: "断开连接",
-    copyUrl: "复制链接",
     clearUrl: "清空链接",
     commands: {
       status: "状态",
@@ -84,6 +86,7 @@ const zh: Dictionary = {
     detected: "（已检测）",
     unsupportedTarget: "{{target}} 没有发布安装包，请选择其他目标平台。",
     releaseProxyHint: "jsDelivr 和 Statically 无法提供 Release 资源。",
+    downloadUrl: "下载链接",
     install: "安装 mho",
     update: "更新 mho",
     cancel: "取消",

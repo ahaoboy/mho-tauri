@@ -20,7 +20,9 @@ import {
   Typography,
 } from "@mui/material";
 import {
+  Check,
   CheckCircle,
+  ContentCopy,
   Download,
   Refresh,
   WarningAmber,
@@ -123,6 +125,9 @@ export default function InstallPage() {
   /** Long error text is collapsed by default; the user expands it on demand. */
   const [showErrorDetails, setShowErrorDetails] = useState(false);
 
+  const [downloadUrl, setDownloadUrl] = useState("");
+  const [urlCopied, setUrlCopied] = useState(false);
+
   /** Guards against re-seeding the form (and clobbering user edits). */
   const seededFor = useRef("");
 
@@ -203,6 +208,42 @@ export default function InstallPage() {
   useEffect(() => {
     if (!target && options?.target) setTarget(options.target);
   }, [options?.target, target]);
+
+  // ── Resolve the concrete download URL for the current choices ─
+  useEffect(() => {
+    if (!target) {
+      setDownloadUrl("");
+      return;
+    }
+    let stale = false;
+    invoke<string>("install_download_url", { target, source, proxy })
+      .then((url) => {
+        if (!stale) setDownloadUrl(url);
+      })
+      .catch((e) => {
+        if (!stale) setDownloadUrl("");
+        console.error("install_download_url failed:", e);
+      });
+    return () => {
+      stale = true;
+    };
+  }, [target, source, proxy]);
+
+  useEffect(() => {
+    if (!urlCopied) return;
+    const timer = window.setTimeout(() => setUrlCopied(false), 1400);
+    return () => window.clearTimeout(timer);
+  }, [urlCopied]);
+
+  const handleCopyDownloadUrl = useCallback(async () => {
+    if (!downloadUrl) return;
+    try {
+      await navigator.clipboard.writeText(downloadUrl);
+      setUrlCopied(true);
+    } catch (e) {
+      console.warn("Copy failed:", e);
+    }
+  }, [downloadUrl]);
 
   // ── Install ───────────────────────────────────────────────────
   const handleInstall = useCallback(async () => {
@@ -496,6 +537,56 @@ export default function InstallPage() {
           <Typography variant="caption" color="text.secondary">
             {t("install.releaseProxyHint")}
           </Typography>
+        )}
+
+        {/* ── Concrete download URL ─────────────────── */}
+        {downloadUrl && (
+          <Box>
+            <Typography variant="caption" color="text.secondary">
+              {t("install.downloadUrl")}
+            </Typography>
+            <Box
+              sx={{
+                mt: 0.5,
+                px: 1,
+                py: 0.5,
+                borderRadius: 1,
+                border: 1,
+                borderColor: "divider",
+                bgcolor: "action.hover",
+                display: "flex",
+                alignItems: "center",
+                gap: 0.5,
+              }}
+            >
+              <Typography
+                variant="body2"
+                sx={{
+                  flex: 1,
+                  minWidth: 0,
+                  fontFamily: "monospace",
+                  fontSize: 12,
+                  color: "text.secondary",
+                  wordBreak: "break-all",
+                }}
+              >
+                {downloadUrl}
+              </Typography>
+              <IconButton
+                size="small"
+                aria-label={t("common.copyUrl")}
+                title={urlCopied ? t("common.copied") : t("common.copyUrl")}
+                onClick={() => void handleCopyDownloadUrl()}
+                sx={{ flexShrink: 0 }}
+              >
+                {urlCopied ? (
+                  <Check fontSize="small" sx={{ color: "success.main" }} />
+                ) : (
+                  <ContentCopy fontSize="small" />
+                )}
+              </IconButton>
+            </Box>
+          </Box>
         )}
 
         {/* ── Actions ───────────────────────────────── */}

@@ -58,7 +58,6 @@ export default function CommandOutput({
   const { t } = useTranslation();
   const [copied, setCopied] = useState(false);
   const outputRef = useRef<HTMLDivElement>(null);
-  const copiedTimer = useRef<number | null>(null);
   const longPressTimer = useRef<number | null>(null);
   const pressOrigin = useRef<{ x: number; y: number } | null>(null);
 
@@ -72,15 +71,13 @@ export default function CommandOutput({
     pressOrigin.current = null;
   }, []);
 
-  useEffect(
-    () => () => {
-      clearLongPress();
-      if (copiedTimer.current !== null) {
-        window.clearTimeout(copiedTimer.current);
-      }
-    },
-    [clearLongPress],
-  );
+  useEffect(() => () => clearLongPress(), [clearLongPress]);
+
+  useEffect(() => {
+    if (!copied) return;
+    const timer = window.setTimeout(() => setCopied(false), 1400);
+    return () => window.clearTimeout(timer);
+  }, [copied]);
 
   // ── Copy output to clipboard (long press) ────────────────────
   const handleCopyOutput = useCallback(async () => {
@@ -97,13 +94,6 @@ export default function CommandOutput({
     try {
       await navigator.clipboard.writeText(lines.join("\n"));
       setCopied(true);
-      if (copiedTimer.current !== null) {
-        window.clearTimeout(copiedTimer.current);
-      }
-      copiedTimer.current = window.setTimeout(() => {
-        copiedTimer.current = null;
-        setCopied(false);
-      }, 1400);
     } catch (e) {
       console.warn("Copy failed:", e);
     }
@@ -305,7 +295,7 @@ export default function CommandOutput({
               pointerEvents: "none",
             }}
           >
-            {t("dashboard.copied")}
+            {t("common.copied")}
           </Box>
         )}
       </Box>

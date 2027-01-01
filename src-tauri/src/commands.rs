@@ -126,6 +126,16 @@ pub(crate) fn install_options() -> InstallOptions {
     }
 }
 
+/// Resolve the concrete URL the installer will fetch for these options.
+#[tauri::command]
+pub(crate) fn install_download_url(
+    target: String,
+    source: String,
+    proxy: String,
+) -> Result<String, String> {
+    installer::download_url(&target, &source, &proxy)
+}
+
 /// Inspect the remote host: platform, mho availability and suggested paths.
 #[tauri::command]
 pub(crate) async fn probe_remote(
