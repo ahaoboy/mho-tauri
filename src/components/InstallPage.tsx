@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { openUrl } from "@tauri-apps/plugin-opener";
 import {
   Alert,
   Box,
@@ -80,6 +81,17 @@ function formatBytes(bytes: number): string {
   }
   const text = value >= 10 || unit === 0 ? Math.round(value) : value.toFixed(1);
   return `${text} ${units[unit]}`;
+}
+
+/** GitHub commit URL for the git hash embedded in `mho -V` output. */
+function commitUrlOf(version: string | null | undefined): string | null {
+  const text = version?.replace(/^mho\s+/i, "").trim() ?? "";
+  // `git describe --always --dirty=-modified` yields `<hash>`, a tag-tailed
+  // `...-g<hash>`, or either with a `-modified` suffix.
+  const hash = /(?:^|[\s-])g?([0-9a-f]{7,40})(?:-modified)?$/i.exec(text)?.[1];
+  return hash
+    ? `https://github.com/ahaoboy/mho/commit/${hash.toLowerCase()}`
+    : null;
 }
 
 // ── Component ────────────────────────────────────────────────────────────
@@ -237,6 +249,14 @@ export default function InstallPage() {
   // authoritative check, so a false negative must not leave the button dead.
   const canInstall =
     !installing && !!dir.trim() && !!target && proxySupportsSource;
+  const commitUrl = remote?.mho_exists ? commitUrlOf(remote.mho_version) : null;
+
+  const handleOpenCommit = useCallback(() => {
+    if (!commitUrl) return;
+    void openUrl(commitUrl).catch((e) =>
+      console.error("Failed to open commit URL:", e),
+    );
+  }, [commitUrl]);
 
   let dirLabel = "";
   if (dirStatus) {
@@ -273,9 +293,10 @@ export default function InstallPage() {
             <Tooltip
               title={
                 remote.mho_exists
-                  ? (remote.mho_resolved ?? "")
+                  ? [remote.mho_resolved, commitUrl].filter(Boolean).join("\n")
                   : t("install.notFoundAt", { path: mhoPath })
               }
+              slotProps={{ tooltip: { sx: { whiteSpace: "pre-line" } } }}
             >
               <Chip
                 size="small"
@@ -294,6 +315,8 @@ export default function InstallPage() {
                       t("install.installedFallback"))
                     : t("install.notInstalled")
                 }
+                clickable={!!commitUrl}
+                onClick={commitUrl ? handleOpenCommit : undefined}
               />
             </Tooltip>
           </>
