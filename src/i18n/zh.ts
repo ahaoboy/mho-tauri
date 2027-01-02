@@ -88,6 +88,8 @@ const zh: Dictionary = {
     unsupportedTarget: "{{target}} 没有发布安装包，请选择其他目标平台。",
     releaseProxyHint: "jsDelivr 和 Statically 无法提供 Release 资源。",
     downloadUrl: "下载链接",
+    upload: "使用本地下载的文件安装",
+    fileNameMismatch: "文件名必须与下载链接一致：{{name}}",
     install: "安装 mho",
     update: "更新 mho",
     cancel: "取消",

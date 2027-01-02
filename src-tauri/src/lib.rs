@@ -28,6 +28,7 @@ pub fn run() {
     let builder = tauri::Builder::default()
         .manage(CancelToken::default())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
         // Both plugins are granted in `capabilities/*.json`; register them or
         // the frontend calls (`platform()`, clipboard) fail at runtime.

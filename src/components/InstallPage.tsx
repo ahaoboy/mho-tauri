@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { open } from "@tauri-apps/plugin-dialog";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import {
   Alert,
@@ -25,6 +26,7 @@ import {
   ContentCopy,
   Download,
   Refresh,
+  UploadFile,
   WarningAmber,
 } from "@mui/icons-material";
 import { useTranslation } from "react-i18next";
@@ -94,6 +96,30 @@ function commitUrlOf(version: string | null | undefined): string | null {
   return hash
     ? `https://github.com/ahaoboy/mho/commit/${hash.toLowerCase()}`
     : null;
+}
+
+/** File name in a download URL (decoded last path segment). */
+function fileNameFromUrl(url: string): string | null {
+  try {
+    const name = new URL(url).pathname.split("/").pop();
+    return name ? decodeURIComponent(name) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Best-effort file name of a picker result; Android content URIs have none. */
+function fileNameFromSelection(selection: string): string | null {
+  if (selection.startsWith("content://")) return null;
+  let value = selection;
+  if (value.startsWith("file://")) {
+    try {
+      value = decodeURIComponent(new URL(value).pathname);
+    } catch {
+      // fall back to splitting the raw value
+    }
+  }
+  return value.split(/[/\\]/).pop() || null;
 }
 
 // ── Component ────────────────────────────────────────────────────────────
@@ -263,34 +289,42 @@ export default function InstallPage() {
   }, [installError]);
 
   // ── Install ───────────────────────────────────────────────────
-  const handleInstall = useCallback(async () => {
-    const dirValue = dir.trim();
-    if (!dirValue || !target) return;
+  const startInstall = useCallback(
+    async (uploadFile?: string) => {
+      const dirValue = dir.trim();
+      if (!dirValue || !target) return;
 
-    setInstalling(true);
-    setReport(null);
-    setInstallError("");
-    setShowErrorDetails(false);
-    setErrorCopied(false);
+      setInstalling(true);
+      setReport(null);
+      setInstallError("");
+      setShowErrorDetails(false);
+      setErrorCopied(false);
 
-    try {
-      const result = await invoke<InstallReport>("install_mho", {
-        sshConfig,
-        installDir: dirValue,
-        target,
-        proxy,
-        source,
-      });
-      setReport(result);
-      // Patching the store flips the tab from "Install (required)" to
-      // "Install", persists the new path and requests a confirming probe.
-      await markInstalled(result.path);
-    } catch (e) {
-      setInstallError(String(e));
-    } finally {
-      setInstalling(false);
-    }
-  }, [dir, target, proxy, source, sshConfig, markInstalled]);
+      try {
+        const result = await invoke<InstallReport>("install_mho", {
+          sshConfig,
+          installDir: dirValue,
+          target,
+          proxy,
+          source,
+          ...(uploadFile ? { uploadFile } : {}),
+        });
+        setReport(result);
+        // Patching the store flips the tab from "Install (required)" to
+        // "Install", persists the new path and requests a confirming probe.
+        await markInstalled(result.path);
+      } catch (e) {
+        setInstallError(String(e));
+      } finally {
+        setInstalling(false);
+      }
+    },
+    [dir, target, proxy, source, sshConfig, markInstalled],
+  );
+
+  const handleInstall = useCallback(() => {
+    void startInstall();
+  }, [startInstall]);
 
   const handleCancel = useCallback(async () => {
     try {
@@ -309,6 +343,40 @@ export default function InstallPage() {
   const canInstall =
     !installing && !!dir.trim() && !!target && proxySupportsSource;
   const commitUrl = remote?.mho_exists ? commitUrlOf(remote.mho_version) : null;
+  const expectedFileName = downloadUrl ? fileNameFromUrl(downloadUrl) : null;
+
+  const handleInstallFromFile = useCallback(async () => {
+    if (!canInstall || !expectedFileName) return;
+
+    let selected: string | null;
+    try {
+      const picked = await open({ multiple: false, directory: false });
+      selected = typeof picked === "string" ? picked : null;
+    } catch (e) {
+      // Android's picker rejects the promise when the user goes back.
+      if (!/cancel/i.test(String(e))) {
+        setReport(null);
+        setInstallError(String(e));
+        setShowErrorDetails(false);
+        setErrorCopied(false);
+      }
+      return;
+    }
+    if (!selected) return;
+
+    const pickedName = fileNameFromSelection(selected);
+    if (pickedName && pickedName !== expectedFileName) {
+      setReport(null);
+      setInstallError(
+        t("install.fileNameMismatch", { name: expectedFileName }),
+      );
+      setShowErrorDetails(false);
+      setErrorCopied(false);
+      return;
+    }
+
+    await startInstall(selected);
+  }, [canInstall, expectedFileName, startInstall, t]);
 
   const handleOpenCommit = useCallback(() => {
     if (!commitUrl) return;
@@ -614,7 +682,7 @@ export default function InstallPage() {
               variant="outlined"
               color="error"
               onClick={handleCancel}
-              sx={{ textTransform: "none", width: { xs: "100%", sm: "auto" } }}
+              sx={{ textTransform: "none", flex: { xs: 1, sm: "none" } }}
             >
               {t("install.cancel")}
             </Button>
@@ -624,11 +692,35 @@ export default function InstallPage() {
               onClick={handleInstall}
               disabled={!canInstall}
               startIcon={<Download />}
-              sx={{ textTransform: "none", width: { xs: "100%", sm: "auto" } }}
+              sx={{ textTransform: "none", flex: { xs: 1, sm: "none" } }}
             >
               {remote?.mho_exists ? t("install.update") : t("install.install")}
             </Button>
           )}
+          <Tooltip
+            title={
+              expectedFileName
+                ? `${t("install.upload")} · ${expectedFileName}`
+                : t("install.upload")
+            }
+          >
+            <span>
+              <IconButton
+                onClick={() => void handleInstallFromFile()}
+                disabled={!canInstall || !expectedFileName}
+                aria-label={t("install.upload")}
+                sx={{
+                  border: 1,
+                  borderColor: "divider",
+                  borderRadius: 1,
+                  width: 40,
+                  height: 40,
+                }}
+              >
+                <UploadFile />
+              </IconButton>
+            </span>
+          </Tooltip>
           {installing && <CircularProgress size={18} />}
         </Stack>
 
@@ -652,7 +744,11 @@ export default function InstallPage() {
               "& .MuiAlert-message": { minWidth: 0, width: "100%" },
             }}
             action={
-              <Stack direction="row" spacing={0.5} sx={{ alignItems: "center" }}>
+              <Stack
+                direction="row"
+                spacing={0.5}
+                sx={{ alignItems: "center" }}
+              >
                 <IconButton
                   size="small"
                   color="inherit"

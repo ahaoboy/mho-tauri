@@ -170,20 +170,43 @@ pub(crate) async fn check_dir(
 }
 
 /// Install the mho bundle on the remote host.
+///
+/// When `upload_file` is set, the picked file (a local path or Android
+/// `content://` URI) is staged in the app cache under the bundle's expected
+/// name and installed instead of downloading; it is deleted afterwards whether
+/// the install succeeds, fails or is cancelled.
 #[tauri::command]
 pub(crate) async fn install_mho(
     state: tauri::State<'_, CancelToken>,
+    app: tauri::AppHandle,
     ssh_config: ConnectParams,
     install_dir: String,
     target: String,
     proxy: String,
     source: Option<String>,
+    upload_file: Option<String>,
 ) -> Result<InstallReport, String> {
     let (generation, cancel_rx) = state.subscribe();
     let source = source.unwrap_or_default();
 
     tokio::select! {
-        result = installer::install(&ssh_config, &install_dir, &target, &proxy, &source) => result,
+        result = async {
+            let staged = match upload_file.as_deref() {
+                Some(file) => Some(installer::StagedFile::new(installer::stage_upload(
+                    &app, file, &target,
+                )?)),
+                None => None,
+            };
+            installer::install(
+                &ssh_config,
+                &install_dir,
+                &target,
+                &proxy,
+                &source,
+                staged.as_ref().map(installer::StagedFile::path),
+            )
+            .await
+        } => result,
         _ = wait_cancelled(generation, cancel_rx) => {
             Err("Installation cancelled".to_string())
         }

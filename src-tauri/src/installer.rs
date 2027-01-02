@@ -13,7 +13,10 @@ use github_proxy::Proxy;
 use guess_target::Target;
 use serde::Serialize;
 use sssh::Client;
+use std::path::{Path, PathBuf};
 use std::str::FromStr;
+use tauri::Manager;
+use tauri_plugin_fs::{FilePath, FsExt, OpenOptions};
 
 use crate::platform;
 use crate::ssh::ConnectParams;
@@ -80,33 +83,40 @@ impl BundleSource {
     }
 }
 
+/// File name of the bundle for `target`.
+fn bundle_file_name(target: &str) -> String {
+    format!("mho-full-{target}.tar.xz")
+}
+
 /// Download URL of the bundle for `target`.
 fn bundle_url(source: BundleSource, target: &str) -> String {
+    let name = bundle_file_name(target);
     match source {
-        BundleSource::Repo => {
-            format!("https://github.com/{BUNDLE_REPO}/raw/{BUNDLE_REF}/mho-full-{target}.tar.xz")
+        BundleSource::Repo => format!("https://github.com/{BUNDLE_REPO}/raw/{BUNDLE_REF}/{name}"),
+        BundleSource::Release => {
+            format!("https://github.com/{BUNDLE_REPO}/releases/download/{BUNDLE_TAG}/{name}")
         }
-        BundleSource::Release => format!(
-            "https://github.com/{BUNDLE_REPO}/releases/download/{BUNDLE_TAG}/mho-full-{target}.tar.xz"
-        ),
     }
 }
 
-/// Validate the UI options and return the parsed source and proxy.
+/// Validate the UI options and return the parsed source, proxy and target.
 fn bundle_options(
     target: &str,
     source: &str,
     proxy: &str,
-) -> Result<(BundleSource, Proxy), String> {
+) -> Result<(BundleSource, Proxy, Target), String> {
     let proxy = Proxy::from_str(proxy).map_err(|e| format!("unsupported proxy: {e}"))?;
     let source = BundleSource::parse(source)
         .ok_or_else(|| format!("unsupported bundle source: {source}"))?;
     // Validate the triple before hitting the network so a typo fails fast.
-    Target::from_str(target).map_err(|e| format!("unsupported target: {e}"))?;
-    if !TARGETS.contains(&target) {
-        return Err(format!("no mho-full bundle is published for {target}"));
+    let target = Target::from_str(target).map_err(|e| format!("unsupported target: {e}"))?;
+    if !TARGETS.contains(&target.to_str()) {
+        return Err(format!(
+            "no mho-full bundle is published for {}",
+            target.to_str()
+        ));
     }
-    Ok((source, proxy))
+    Ok((source, proxy, target))
 }
 
 /// Concrete URL `ei` will fetch for the selected UI options.
@@ -114,12 +124,106 @@ fn bundle_options(
 /// The proxy is applied exactly like `ei` does internally: mirrors that cannot
 /// serve the resource keep the original GitHub URL.
 pub(crate) fn download_url(target: &str, source: &str, proxy: &str) -> Result<String, String> {
-    let (source, proxy) = bundle_options(target, source, proxy)?;
+    let (source, proxy, _) = bundle_options(target, source, proxy)?;
     let url = bundle_url(source, target);
     Ok(github_proxy::Resource::try_from(url.as_str())
         .ok()
         .and_then(|resource| resource.url(&proxy))
         .unwrap_or(url))
+}
+
+/// Name of a picked filesystem path, or `None` for an Android content URI
+/// (whose display name is not visible without querying the provider).
+fn picked_path_name(source: &str) -> Option<String> {
+    let path = FilePath::from_str(source).unwrap_or_else(|never| match never {});
+    match path {
+        FilePath::Path(path) => path
+            .file_name()
+            .map(|name| name.to_string_lossy().into_owned()),
+        FilePath::Url(url) if url.scheme() == "content" => None,
+        FilePath::Url(url) => url
+            .to_file_path()
+            .ok()
+            .and_then(|path| path.file_name().map(|name| name.to_os_string()))
+            .or_else(|| {
+                url.path_segments()
+                    .and_then(|mut segments| segments.next_back())
+                    .filter(|name| !name.is_empty())
+                    .map(std::ffi::OsString::from)
+            })
+            .map(|name| name.to_string_lossy().into_owned()),
+    }
+}
+
+/// Copy a picked file (a local path, `file://` URL or Android `content://`
+/// URI) into the app cache under the bundle's published file name, ready for
+/// `ei` to install.
+///
+/// The staged name must match the download link's file name because `ei`
+/// detects and names artifacts from the source file name.
+pub(crate) fn stage_upload(
+    app: &tauri::AppHandle,
+    source: &str,
+    target: &str,
+) -> Result<PathBuf, String> {
+    if !TARGETS.contains(&target) {
+        return Err(format!("no mho-full bundle is published for {target}"));
+    }
+    let expected = bundle_file_name(target);
+    if let Some(name) = picked_path_name(source)
+        && name != expected
+    {
+        return Err(format!("file name must be {expected}, got {name}"));
+    }
+
+    let cache_dir = app
+        .path()
+        .app_cache_dir()
+        .map_err(|e| format!("failed to locate the app cache directory: {e}"))?;
+    std::fs::create_dir_all(&cache_dir)
+        .map_err(|e| format!("failed to create {}: {e}", cache_dir.display()))?;
+
+    let file_path = FilePath::from_str(source).unwrap_or_else(|never| match never {});
+    let mut options = OpenOptions::new();
+    options.read(true);
+    let mut input = app
+        .fs()
+        .open(file_path, options)
+        .map_err(|e| format!("failed to open the selected file: {e}"))?;
+
+    let dest = cache_dir.join(&expected);
+    let mut output = std::fs::File::create(&dest)
+        .map_err(|e| format!("failed to create {}: {e}", dest.display()))?;
+    if let Err(e) = std::io::copy(&mut input, &mut output) {
+        drop(output);
+        let _ = std::fs::remove_file(&dest);
+        return Err(format!("failed to copy the selected file: {e}"));
+    }
+    Ok(dest)
+}
+
+/// Staged upload file removed when the install completes, fails or is
+/// cancelled (the command future's drop runs [`Drop`]).
+pub(crate) struct StagedFile(PathBuf);
+
+impl StagedFile {
+    pub(crate) fn new(path: PathBuf) -> Self {
+        Self(path)
+    }
+
+    pub(crate) fn path(&self) -> &Path {
+        &self.0
+    }
+}
+
+impl Drop for StagedFile {
+    fn drop(&mut self) {
+        if let Err(e) = std::fs::remove_file(&self.0)
+            && e.kind() != std::io::ErrorKind::NotFound
+        {
+            tracing::warn!("failed to remove staged file {}: {e}", self.0.display());
+        }
+    }
 }
 
 // ── Result types ────────────────────────────────────────────────────────
@@ -372,11 +476,7 @@ async fn reclaimed_bytes(client: &Client, install_dir: &str) -> u64 {
 /// assets, so only `ei` — which knows the extracted file list after
 /// downloading — can decide for certain. The UI shows this and still allows
 /// the install, because a false positive must not block a working setup.
-async fn space_warning(
-    client: &Client,
-    install_dir: &str,
-    status: &DirStatus,
-) -> Option<String> {
+async fn space_warning(client: &Client, install_dir: &str, status: &DirStatus) -> Option<String> {
     if !status.space_known || status.available_bytes >= BUNDLE_MIN_BYTES {
         return None;
     }
@@ -422,17 +522,26 @@ pub(crate) async fn install(
     target: &str,
     proxy: &str,
     source: &str,
+    upload: Option<&Path>,
 ) -> Result<InstallReport, String> {
     let install_dir = install_dir.trim();
     if install_dir.is_empty() {
         return Err("install directory is empty".to_string());
     }
 
-    let (source, proxy) = bundle_options(target, source, proxy)?;
+    let (source, proxy, parsed_target) = bundle_options(target, source, proxy)?;
+    if let Some(path) = upload
+        && !path.is_file()
+    {
+        return Err(format!("selected file not found: {}", path.display()));
+    }
 
     let config = InstallConfig {
         dir: Some(install_dir.to_string()),
         proxy,
+        // The target is known: the bundle URL is built for it, and the staged
+        // file is named after it. Skip ei's extra remote platform probe.
+        target: Some(parsed_target),
         timeout: 600,
         remote: Some(remote_config(params)),
         ..Default::default()
@@ -445,13 +554,18 @@ pub(crate) async fn install(
     // does not fit. Re-checking here would duplicate the message and cost an
     // extra SSH round trip.
 
-    // `ei` handles download, extraction (tar.xz), permissions and remote
-    // deployment; the proxy is applied to the GitHub URL automatically.
+    // `ei` handles download (or local file read), extraction (tar.xz),
+    // permissions and remote deployment; the proxy is applied to the GitHub
+    // URL automatically.
     //
     // No wall-clock cap: a slow link may legitimately take a long time. The
     // user can still abort from the UI, which drops this future through
     // `cancel_ssh`.
-    ei(&bundle_url(source, target), &config)
+    let source_url = match upload {
+        Some(path) => path.to_string_lossy().into_owned(),
+        None => bundle_url(source, target),
+    };
+    ei(&source_url, &config)
         .await
         .map_err(|e| easy_install::error::format_chain(&e))?;
 
@@ -544,7 +658,10 @@ mod tests {
             github_proxy::Resource::try_from(release.as_str()).expect("release is an asset");
 
         for proxy in PROXIES.iter().filter_map(|p| Proxy::from_str(p).ok()) {
-            assert!(repo.url(&proxy).is_some(), "{proxy} cannot serve the repo copy");
+            assert!(
+                repo.url(&proxy).is_some(),
+                "{proxy} cannot serve the repo copy"
+            );
         }
         assert!(release.url(&Proxy::Github).is_some());
         assert!(release.url(&Proxy::Jsdelivr).is_none());
@@ -555,9 +672,7 @@ mod tests {
     fn every_target_has_a_bundle_url() {
         for target in TARGETS {
             for source in [BundleSource::Repo, BundleSource::Release] {
-                assert!(
-                    bundle_url(source, target).ends_with(&format!("mho-full-{target}.tar.xz"))
-                );
+                assert!(bundle_url(source, target).ends_with(&format!("mho-full-{target}.tar.xz")));
             }
         }
     }
@@ -587,6 +702,41 @@ mod tests {
         assert!(download_url("not-a-target", "repo", "github").is_err());
         // Valid triple, but no bundle is published for it.
         assert!(download_url("i686-unknown-linux-musl", "repo", "github").is_err());
+    }
+
+    #[test]
+    fn resolves_picked_file_names() {
+        let name = "mho-full-aarch64-unknown-linux-musl.tar.xz";
+        assert_eq!(
+            picked_path_name(&format!("/tmp/{name}")).as_deref(),
+            Some(name)
+        );
+        assert_eq!(
+            picked_path_name(&format!("file:///tmp/{name}")).as_deref(),
+            Some(name)
+        );
+        // Android content URIs do not expose a file name without a provider query.
+        assert_eq!(
+            picked_path_name(
+                "content://com.android.providers.downloads.documents/document/msf%3A1"
+            ),
+            None
+        );
+    }
+
+    #[test]
+    fn staged_file_is_removed_on_drop() {
+        let path = std::env::temp_dir().join(format!(
+            "mho-staged-{}-{}.tar.xz",
+            std::process::id(),
+            line!()
+        ));
+        std::fs::write(&path, b"payload").expect("write staged file");
+        {
+            let staged = StagedFile::new(path.clone());
+            assert_eq!(staged.path(), path.as_path());
+        }
+        assert!(!path.exists(), "staged file must be removed on drop");
     }
 
     /// Reinstalling over an existing binary must not demand the full bundle
