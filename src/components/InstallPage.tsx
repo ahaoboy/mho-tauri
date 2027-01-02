@@ -127,6 +127,7 @@ export default function InstallPage() {
 
   const [downloadUrl, setDownloadUrl] = useState("");
   const [urlCopied, setUrlCopied] = useState(false);
+  const [errorCopied, setErrorCopied] = useState(false);
 
   /** Guards against re-seeding the form (and clobbering user edits). */
   const seededFor = useRef("");
@@ -245,6 +246,22 @@ export default function InstallPage() {
     }
   }, [downloadUrl]);
 
+  useEffect(() => {
+    if (!errorCopied) return;
+    const timer = window.setTimeout(() => setErrorCopied(false), 1400);
+    return () => window.clearTimeout(timer);
+  }, [errorCopied]);
+
+  const handleCopyError = useCallback(async () => {
+    if (!installError) return;
+    try {
+      await navigator.clipboard.writeText(installError);
+      setErrorCopied(true);
+    } catch (e) {
+      console.warn("Copy failed:", e);
+    }
+  }, [installError]);
+
   // ── Install ───────────────────────────────────────────────────
   const handleInstall = useCallback(async () => {
     const dirValue = dir.trim();
@@ -254,6 +271,7 @@ export default function InstallPage() {
     setReport(null);
     setInstallError("");
     setShowErrorDetails(false);
+    setErrorCopied(false);
 
     try {
       const result = await invoke<InstallReport>("install_mho", {
@@ -634,15 +652,30 @@ export default function InstallPage() {
               "& .MuiAlert-message": { minWidth: 0, width: "100%" },
             }}
             action={
-              <Button
-                size="small"
-                color="inherit"
-                onClick={() => setShowErrorDetails((value) => !value)}
-              >
-                {showErrorDetails
-                  ? t("install.hideDetails")
-                  : t("install.details")}
-              </Button>
+              <Stack direction="row" spacing={0.5} sx={{ alignItems: "center" }}>
+                <IconButton
+                  size="small"
+                  color="inherit"
+                  aria-label={t("common.copy")}
+                  title={errorCopied ? t("common.copied") : t("common.copy")}
+                  onClick={() => void handleCopyError()}
+                >
+                  {errorCopied ? (
+                    <Check fontSize="small" />
+                  ) : (
+                    <ContentCopy fontSize="small" />
+                  )}
+                </IconButton>
+                <Button
+                  size="small"
+                  color="inherit"
+                  onClick={() => setShowErrorDetails((value) => !value)}
+                >
+                  {showErrorDetails
+                    ? t("install.hideDetails")
+                    : t("install.details")}
+                </Button>
+              </Stack>
             }
           >
             <Typography

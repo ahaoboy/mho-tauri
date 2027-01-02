@@ -14,7 +14,6 @@ use guess_target::Target;
 use serde::Serialize;
 use sssh::Client;
 use std::str::FromStr;
-use std::time::Duration;
 
 use crate::platform;
 use crate::ssh::ConnectParams;
@@ -34,9 +33,6 @@ const BUNDLE_TAG: &str = "nightly";
 /// mirror repo files, so `/releases/download/` URLs are rejected there.
 const BUNDLE_REF: &str = "main";
 const BINARY: &str = "mho";
-
-/// Warm-up budget for the whole install (download + upload to the remote).
-const INSTALL_TIMEOUT_SECS: u64 = 900;
 
 /// Free space a fresh install is expected to need; the bundle is ~20 MB and
 /// the extracted binary a few MB more.
@@ -447,15 +443,12 @@ pub(crate) async fn install(
     // `ei` handles download, extraction (tar.xz), permissions and remote
     // deployment; the proxy is applied to the GitHub URL automatically.
     //
-    // The whole install is bounded so a stalled SSH channel can never leave
-    // the UI spinning forever.
-    tokio::time::timeout(
-        Duration::from_secs(INSTALL_TIMEOUT_SECS),
-        ei(&bundle_url(source, target), &config),
-    )
-    .await
-    .map_err(|_| format!("install timed out after {INSTALL_TIMEOUT_SECS}s"))?
-    .map_err(|e| easy_install::error::format_chain(&e))?;
+    // No wall-clock cap: a slow link may legitimately take a long time. The
+    // user can still abort from the UI, which drops this future through
+    // `cancel_ssh`.
+    ei(&bundle_url(source, target), &config)
+        .await
+        .map_err(|e| easy_install::error::format_chain(&e))?;
 
     // Resolve the installed path instead of guessing it: this also expands
     // `~` and confirms the binary really landed. Windows bundles ship

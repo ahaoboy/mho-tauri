@@ -11,6 +11,7 @@ const zh: Dictionary = {
   },
   common: {
     copied: "已复制！",
+    copy: "复制",
     copyUrl: "复制链接",
   },
   login: {

@@ -9,6 +9,7 @@ const en = {
   },
   common: {
     copied: "Copied!",
+    copy: "Copy",
     copyUrl: "Copy link",
   },
   login: {
