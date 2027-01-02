@@ -11,6 +11,8 @@ const en = {
     copied: "Copied!",
     copy: "Copy",
     copyUrl: "Copy link",
+    androidPermission:
+      'Android 17+: allow the "Nearby devices" (local network) permission for MHO, then retry.',
   },
   login: {
     savedConfigs: "Saved Configurations",
@@ -39,8 +41,6 @@ const en = {
     deleteSelectedConfig: "Delete selected config",
     unrecognizedKey: "Unrecognized private key format: {{path}}",
     failedToReadKey: "Failed to read {{path}}: {{error}}",
-    androidPermission:
-      'Android 17+: allow the "Nearby devices" (local network) permission for MHO, then retry.',
   },
   workspace: {
     terminal: "Terminal",

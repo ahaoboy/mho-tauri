@@ -59,14 +59,13 @@ async fn wait_cancelled(generation: u64, mut rx: watch::Receiver<u64>) {
 ///
 /// Constructs the full command as `<mho_path> <args...>` and runs it
 /// via SSH exec mode. Returns stdout, stderr, and exit code.
-/// `timeout_secs` bounds the whole operation; defaults to 30 seconds.
+/// No wall-clock cap is applied; `cancel_ssh` aborts an in-flight call.
 #[tauri::command]
 pub(crate) async fn execute_mho(
     state: tauri::State<'_, CancelToken>,
     ssh_config: ConnectParams,
     mho_path: String,
     args: Vec<String>,
-    timeout_secs: Option<u64>,
 ) -> Result<CommandOutput, String> {
     let full_command = if args.is_empty() {
         mho_path
@@ -77,7 +76,7 @@ pub(crate) async fn execute_mho(
     let (generation, cancel_rx) = state.subscribe();
 
     let result = tokio::select! {
-        result = run_remote_command(&ssh_config, &full_command, timeout_secs) => result,
+        result = run_remote_command(&ssh_config, &full_command) => result,
         _ = wait_cancelled(generation, cancel_rx) => {
             Err(SshError::Other("Connection cancelled".into()))
         }

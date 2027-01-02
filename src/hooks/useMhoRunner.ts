@@ -78,7 +78,6 @@ export function useMhoRunner(): MhoRunner {
             sshConfig,
             mhoPath,
             args: step.args,
-            timeoutSecs: 120,
           });
           if (output.stdout.trim())
             stdout.push(redact(output.stdout.trimEnd()));
@@ -154,7 +153,6 @@ export function useMhoRunner(): MhoRunner {
           sshConfig,
           mhoPath,
           args: [...CONFIG_URL_ARGS],
-          timeoutSecs: 30,
         });
         if (stale || urlTouchedRef.current || output.exit_code !== 0) return;
         const url = output.stdout.trim();

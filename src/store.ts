@@ -373,7 +373,6 @@ export const useStore = create<Store>((set, get) => {
           sshConfig: get().sshConfig,
           mhoPath: "echo",
           args: ["connected"],
-          timeoutSecs: 20,
         });
 
         await get().saveCurrentConfig();
@@ -388,7 +387,7 @@ export const useStore = create<Store>((set, get) => {
         } else {
           const hint =
             isMobile() && /timed out/i.test(message)
-              ? i18n.t("login.androidPermission")
+              ? i18n.t("common.androidPermission")
               : "";
           set({ error: hint ? `${message}\n\n${hint}` : message });
         }

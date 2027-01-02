@@ -210,9 +210,14 @@ fn remote_config(params: &ConnectParams) -> RemoteConfig {
     }
 }
 
-async fn connect(params: &ConnectParams, timeout_secs: u64) -> Result<Client, String> {
+/// Open an SSH connection for probing/inspection.
+///
+/// No application-level timeout: slow LAN links (notably on Android) should
+/// not be cut off; the OS socket timeout bounds a dead host and the UI can
+/// cancel through `cancel_ssh`.
+async fn connect(params: &ConnectParams) -> Result<Client, String> {
     remote_config(params)
-        .connect(timeout_secs)
+        .connect_with_timeout(None)
         .await
         .map_err(|e| easy_install::error::format_chain(&e))
 }
@@ -287,7 +292,7 @@ fn expand_home(path: &str, home: &str) -> String {
 
 /// Probe the remote host: platform, mho availability and suggested paths.
 pub(crate) async fn probe(params: &ConnectParams, mho_path: &str) -> Result<RemoteInfo, String> {
-    let client = connect(params, 30).await?;
+    let client = connect(params).await?;
     let platform = platform::detect(&client).await?;
 
     let mho_resolved = platform::resolve_executable(&client, mho_path).await;
@@ -316,7 +321,7 @@ pub(crate) async fn probe(params: &ConnectParams, mho_path: &str) -> Result<Remo
 
 /// Inspect a candidate installation directory.
 pub(crate) async fn check_dir(params: &ConnectParams, dir: &str) -> Result<DirStatus, String> {
-    let client = connect(params, 30).await?;
+    let client = connect(params).await?;
     let mut status = DirStatus::from(
         client
             .fs()
@@ -453,7 +458,7 @@ pub(crate) async fn install(
     // Resolve the installed path instead of guessing it: this also expands
     // `~` and confirms the binary really landed. Windows bundles ship
     // `mho.exe`, hence the two candidates.
-    let client = connect(params, 30).await?;
+    let client = connect(params).await?;
     let base = install_dir.trim_end_matches('/');
     let mut path = None;
     for name in [BINARY, "mho.exe"] {
