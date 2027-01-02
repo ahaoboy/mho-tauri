@@ -10,7 +10,7 @@
 
 use easy_install::{InstallConfig, RemoteConfig, ei};
 use github_proxy::Proxy;
-use guess_target::Target;
+use guess_target::{Target, guess_target as guess_target_names};
 use serde::Serialize;
 use sssh::Client;
 use std::path::{Path, PathBuf};
@@ -155,12 +155,40 @@ fn picked_path_name(source: &str) -> Option<String> {
     }
 }
 
+/// Target triples `guess-target` recognizes in a picked file name, sorted and
+/// deduplicated.
+fn guessed_targets(name: &str) -> Vec<String> {
+    let mut targets: Vec<String> = guess_target_names(name)
+        .into_iter()
+        .map(|guess| guess.target.to_str().to_string())
+        .collect();
+    targets.sort();
+    targets.dedup();
+    targets
+}
+
+/// Whether a picked file name is acceptable for `target`.
+///
+/// Exact bundle names are not required: duplicate downloads are often renamed
+/// like `mho-full-<target>(1).tar.xz`, and `guess-target` finds the embedded
+/// triple regardless of such suffixes. Names with no recognizable target are
+/// accepted so manually renamed archives still work.
+fn upload_matches_target(name: &str, target: &str) -> Result<(), Vec<String>> {
+    let targets = guessed_targets(name);
+    if targets.is_empty() || targets.iter().any(|t| t == target) {
+        Ok(())
+    } else {
+        Err(targets)
+    }
+}
+
 /// Copy a picked file (a local path, `file://` URL or Android `content://`
 /// URI) into the app cache under the bundle's published file name, ready for
 /// `ei` to install.
 ///
-/// The staged name must match the download link's file name because `ei`
-/// detects and names artifacts from the source file name.
+/// `ei` detects and names artifacts from the source file name, so the staged
+/// copy uses the canonical name for `target` even when the picked file was
+/// renamed by the browser.
 pub(crate) fn stage_upload(
     app: &tauri::AppHandle,
     source: &str,
@@ -169,12 +197,15 @@ pub(crate) fn stage_upload(
     if !TARGETS.contains(&target) {
         return Err(format!("no mho-full bundle is published for {target}"));
     }
-    let expected = bundle_file_name(target);
     if let Some(name) = picked_path_name(source)
-        && name != expected
+        && let Err(matched) = upload_matches_target(&name, target)
     {
-        return Err(format!("file name must be {expected}, got {name}"));
+        return Err(format!(
+            "selected file matches {}, not {target}",
+            matched.join(", ")
+        ));
     }
+    let expected = bundle_file_name(target);
 
     let cache_dir = app
         .path()
@@ -722,6 +753,38 @@ mod tests {
             ),
             None
         );
+    }
+
+    #[test]
+    fn accepts_guessed_upload_names_for_target() {
+        let target = "aarch64-unknown-linux-musl";
+        for name in [
+            "mho-full-aarch64-unknown-linux-musl.tar.xz",
+            "mho-full-aarch64-unknown-linux-musl(1).tar.xz",
+            "mho-full-aarch64-unknown-linux-musl (1).tar.xz",
+            "aarch64-unknown-linux-musl(1).xz",
+            "renamed-bundle.tar.xz",
+        ] {
+            assert!(
+                upload_matches_target(name, target).is_ok(),
+                "{name} should be accepted"
+            );
+        }
+        for triple in TARGETS {
+            for name in [
+                format!("mho-full-{triple}(1).tar.xz"),
+                format!("{triple}(1).xz"),
+            ] {
+                assert!(
+                    upload_matches_target(&name, triple).is_ok(),
+                    "{name} should be accepted for {triple}"
+                );
+            }
+        }
+
+        let matched = upload_matches_target("mho-full-x86_64-unknown-linux-gnu.tar.xz", target)
+            .expect_err("a different target must be rejected");
+        assert!(matched.iter().any(|t| t == "x86_64-unknown-linux-gnu"));
     }
 
     #[test]

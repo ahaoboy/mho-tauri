@@ -108,20 +108,6 @@ function fileNameFromUrl(url: string): string | null {
   }
 }
 
-/** Best-effort file name of a picker result; Android content URIs have none. */
-function fileNameFromSelection(selection: string): string | null {
-  if (selection.startsWith("content://")) return null;
-  let value = selection;
-  if (value.startsWith("file://")) {
-    try {
-      value = decodeURIComponent(new URL(value).pathname);
-    } catch {
-      // fall back to splitting the raw value
-    }
-  }
-  return value.split(/[/\\]/).pop() || null;
-}
-
 // ── Component ────────────────────────────────────────────────────────────
 
 export default function InstallPage() {
@@ -346,7 +332,7 @@ export default function InstallPage() {
   const expectedFileName = downloadUrl ? fileNameFromUrl(downloadUrl) : null;
 
   const handleInstallFromFile = useCallback(async () => {
-    if (!canInstall || !expectedFileName) return;
+    if (!canInstall) return;
 
     let selected: string | null;
     try {
@@ -364,19 +350,8 @@ export default function InstallPage() {
     }
     if (!selected) return;
 
-    const pickedName = fileNameFromSelection(selected);
-    if (pickedName && pickedName !== expectedFileName) {
-      setReport(null);
-      setInstallError(
-        t("install.fileNameMismatch", { name: expectedFileName }),
-      );
-      setShowErrorDetails(false);
-      setErrorCopied(false);
-      return;
-    }
-
     await startInstall(selected);
-  }, [canInstall, expectedFileName, startInstall, t]);
+  }, [canInstall, startInstall]);
 
   const handleOpenCommit = useCallback(() => {
     if (!commitUrl) return;
@@ -707,7 +682,7 @@ export default function InstallPage() {
             <span>
               <IconButton
                 onClick={() => void handleInstallFromFile()}
-                disabled={!canInstall || !expectedFileName}
+                disabled={!canInstall}
                 aria-label={t("install.upload")}
                 sx={{
                   border: 1,

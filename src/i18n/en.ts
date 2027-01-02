@@ -90,7 +90,6 @@ const en = {
       "Release assets cannot be served by jsDelivr or Statically.",
     downloadUrl: "Download URL",
     upload: "Install from a downloaded file",
-    fileNameMismatch: "File name must match the download link: {{name}}",
     install: "Install mho",
     update: "Update mho",
     cancel: "Cancel",
